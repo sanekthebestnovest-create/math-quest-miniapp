@@ -209,7 +209,6 @@ def validate_init_data(raw: str) -> tuple[int, str]:
         pairs = parse_qsl(raw, keep_blank_values=True, strict_parsing=True)
         data = dict(pairs)
         received = data.pop('hash')
-        data.pop('signature', None)
         if len(pairs) != len({key for key, _ in pairs}):
             raise ValueError('Повторяющийся параметр')
         auth_date = int(data['auth_date'])
