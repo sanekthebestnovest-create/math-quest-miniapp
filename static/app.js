@@ -1,0 +1,431 @@
+(() => {
+  'use strict';
+  const tg = window.Telegram?.WebApp;
+  try { tg?.ready(); tg?.expand(); } catch (e) { console.debug(e); }
+  const initData = tg?.initData || '';
+  const state = {topic: 'derivative', difficulty: 'easy', task: null, profile: null, solutionReady: false,
+    dailyDate: '', solution: null, visibleSteps: 0, solutionTab: 'steps', lessonFilter: 'all'};
+  const $ = id => document.getElementById(id);
+  const TOPIC_NAMES = {derivative: 'Производные', integral: 'Первообразные', definite: 'Определённые интегралы', limit: 'Пределы'};
+  const el = document.createElement.bind(document);
+  let toastTimeout;
+
+  function toast(msg) {
+    $('toast').textContent = msg;
+    $('toast').classList.remove('hidden');
+    clearTimeout(toastTimeout);
+    toastTimeout = setTimeout(() => $('toast').classList.add('hidden'), 5200);
+  }
+
+  async function api(path, data = {}) {
+    const response = await fetch('/api/' + path, {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({...data, init_data: initData})
+    });
+    let result;
+    try { result = await response.json(); } catch (_) { throw new Error('Сервер вернул непонятный ответ.'); }
+    if (!response.ok) {
+      const msg = typeof result.detail === 'string' ? result.detail : 'Не удалось выполнить запрос.';
+      throw new Error(msg);
+    }
+    return result;
+  }
+
+  function show(screen) {
+    if (screen === 'task' && !state.task) screen = 'home';
+    document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === 'screen-' + screen));
+    document.querySelectorAll('.bottom-nav button').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.screen === screen || (screen === 'difficulty' && btn.dataset.screen === 'home'));
+    });
+    window.scrollTo(0, 0);
+    if (screen === 'profile') loadProfile();
+    if (screen === 'top') loadTop();
+    if (screen === 'theory') renderLessons();
+    if (screen === 'home') loadDailyStatus();
+  }
+
+  function typeset(node) {
+    if (!window.MathJax?.typesetPromise) return;
+    window.MathJax.typesetClear?.([node]);
+    window.MathJax.typesetPromise([node]).catch(err => console.warn('MathJax:', err));
+  }
+
+  function putLatex(id, latex) {
+    const target = $(id);
+    target.textContent = '\\[' + latex + '\\]';
+    typeset(target);
+  }
+
+  function updateProfile(p) {
+    state.profile = p;
+    $('level-pill').textContent = '★ Ур. ' + p.level;
+    $('home-xp').textContent = p.xp + ' XP';
+    $('home-progress').style.width = p.progress + '%';
+    $('home-streak').textContent = '🔥 ' + p.streak;
+    $('profile-name').textContent = p.nickname;
+    $('profile-level').textContent = 'Уровень ' + p.level;
+    $('profile-xp').textContent = p.xp + ' XP';
+    $('profile-solved').textContent = p.solved;
+    $('profile-mistakes').textContent = p.mistakes;
+    $('profile-best').textContent = p.best_streak;
+    renderAchievements(p.achievements || []);
+  }
+
+  async function loadProfile() {
+    try { updateProfile(await api('profile')); }
+    catch (e) { toast(e.message); }
+  }
+
+  async function loadTop() {
+    try {
+      const leaders = (await api('leaderboard')).leaders;
+      const target = $('leaders');
+      target.replaceChildren();
+      if (!leaders.length) {
+        target.textContent = 'Рейтинг пока пуст. Реши первую задачу!'; return;
+      }
+      leaders.forEach((p, i) => {
+        const row = el('div'); row.className = 'leader-row';
+        const rank = el('span'); rank.className = 'leader-rank'; rank.textContent = String(i + 1);
+        const name = el('span'); name.className = 'leader-name'; name.textContent = p.nickname;
+        const xp = el('span'); xp.className = 'leader-points'; xp.textContent = p.xp + ' XP';
+        row.append(rank, name, xp); target.appendChild(row);
+      });
+    } catch (e) { toast(e.message); }
+  }
+
+  function feedback(msg, kind) {
+    const node = $('feedback'); node.className = 'feedback ' + kind; node.textContent = msg;
+  }
+
+  function prepareTask(task) {
+    state.task = task;
+    state.topic = task.topic;
+    state.difficulty = task.difficulty;
+    state.solutionReady = false;
+    state.solution = null;
+    $('task-topic').textContent = TOPIC_NAMES[task.topic].toUpperCase();
+    $('task-xp').textContent = '+' + (task.possible_xp + (task.daily ? 25 : 0)) + ' XP';
+    $('daily-indicator').classList.toggle('hidden', !task.daily);
+    putLatex('task-formula', task.question_latex);
+    $('answer-input').value = '';
+    $('answer-input').disabled = false;
+    $('check-btn').disabled = false;
+    $('hint-btn').disabled = false;
+    $('skip-btn').disabled = false;
+    $('answer-area').classList.remove('hidden');
+    $('feedback').className = 'feedback hidden';
+    $('solution').classList.add('hidden');
+    $('plot').replaceChildren();
+    $('chart-controls').replaceChildren();
+    show('task');
+  }
+
+  async function newTask() {
+    const btn = document.querySelector('.difficulty-list button[data-difficulty="' + state.difficulty + '"]');
+    if (btn) btn.disabled = true;
+    try {
+      prepareTask(await api('task', {topic: state.topic, difficulty: state.difficulty}));
+    } catch (e) { toast(e.message); }
+    finally { if (btn) btn.disabled = false; }
+  }
+
+  async function loadDailyStatus() {
+    try {
+      const daily = await api('daily');
+      state.dailyDate = daily.date;
+      $('daily-status').textContent = daily.task.completed
+        ? (daily.task.correct ? '✅ Сегодня уже решено! Завтра будет новое.' : 'Сегодня пропущено. Завтра новое задание.')
+        : 'Новая задача дня · +25 XP за верный ответ';
+    } catch (e) { $('daily-status').textContent = 'Открыть ежедневное задание'; }
+  }
+
+  async function openDaily() {
+    $('daily-open').disabled = true;
+    try {
+      const data = await api('daily');
+      prepareTask(data.task);
+      if (data.task.completed) {
+        feedback(data.task.correct ? '✅ Задание дня уже выполнено!' : 'Это задание сегодня было пропущено.', 'info');
+        finishTask(data.task);
+      }
+    } catch (e) { toast(e.message); }
+    finally { $('daily-open').disabled = false; }
+  }
+
+  function renderAchievements(items) {
+    const parent = $('achievements'); parent.replaceChildren();
+    $('badges-counter').textContent = items.filter(x => x.unlocked).length + ' / ' + items.length + ' открыто';
+    items.forEach(a => {
+      const box = el('div'); box.className = 'achievement' + (a.unlocked ? '' : ' locked');
+      const emoji = el('span'); emoji.textContent = a.emoji;
+      const title = el('strong'); title.textContent = a.title;
+      const desc = el('small'); desc.textContent = a.description;
+      const bar = el('div'); bar.className = 'badge-bar';
+      const fill = el('div'); fill.className = 'badge-fill'; fill.style.width = (100 * a.progress / a.goal) + '%';
+      const count = el('div'); count.className = 'badge-count';
+      count.textContent = a.unlocked ? '✓ Открыто' : a.progress + ' / ' + a.goal;
+      bar.append(fill); box.append(emoji, title, desc, bar, count); parent.append(box);
+    });
+  }
+
+  function renderLessons() {
+    const filters = $('lesson-filters'); filters.replaceChildren();
+    const options = [['all','Все темы'], ...Object.entries(TOPIC_NAMES)];
+    options.forEach(([key, name]) => {
+      const btn = el('button'); btn.textContent = name; btn.className = state.lessonFilter === key ? 'active' : '';
+      btn.addEventListener('click', () => {state.lessonFilter = key; renderLessons();});
+      filters.append(btn);
+    });
+    const list = $('lesson-list'); list.replaceChildren();
+    const lessons = (window.MATH_QUEST_LESSONS || []).filter(item => state.lessonFilter === 'all' || item.topic === state.lessonFilter);
+    lessons.forEach((lesson, index) => {
+      const article = el('article'); article.className = 'lesson-card';
+      const meta = el('div'); meta.className = 'lesson-head';
+      const topic = el('span'); topic.textContent = TOPIC_NAMES[lesson.topic].toUpperCase();
+      const time = el('span'); time.textContent = '◷ ' + lesson.duration; meta.append(topic, time);
+      const h = el('h3'); h.textContent = lesson.title;
+      const intro = el('p'); intro.textContent = lesson.intro;
+      const latex = el('div'); latex.className = 'lesson-math'; latex.textContent = '\[' + lesson.formula + '\]';
+      const example = el('div'); example.className = 'lesson-example'; example.textContent = '💡 ' + lesson.example;
+      const practice = el('button'); practice.type = 'button'; practice.textContent = 'Практиковаться по теме →';
+      practice.addEventListener('click', () => {state.topic = lesson.topic; state.difficulty = lesson.difficulty; newTask();});
+      article.append(meta,h,intro,latex,example,practice);list.append(article);
+      typeset(latex);
+    });
+  }
+
+  async function hint() {
+    if (!state.task || state.solutionReady) return;
+    try {
+      const data = await api('hint', {task_id: state.task.task_id});
+      feedback('💡 ' + data.hint + '\nЗа ответ теперь можно получить ' + data.possible_xp + ' XP.', 'info');
+      $('hint-btn').disabled = true;
+    } catch (e) { toast(e.message); }
+  }
+
+  async function submit() {
+    if (!state.task || state.solutionReady) return;
+    const answer = $('answer-input').value.trim();
+    if (!answer) return toast('Сначала напиши ответ.');
+    $('check-btn').disabled = true;
+    try {
+      const data = await api('check', {task_id: state.task.task_id, answer});
+      if (data.correct) {
+        updateProfile(data.profile);
+        feedback('✅ Верно! +' + data.xp_gained + ' XP. Посмотри объяснение и график ниже.', 'correct');
+        finishTask(data);
+      } else {
+        feedback('🟠 ' + data.message, 'wrong');
+        await loadProfile();
+      }
+    } catch (e) { toast(e.message); }
+    finally { if (!state.solutionReady) $('check-btn').disabled = false; }
+  }
+
+  async function skip() {
+    if (!state.task || state.solutionReady) return;
+    $('skip-btn').disabled = true;
+    try {
+      const data = await api('skip', {task_id: state.task.task_id});
+      updateProfile(data.profile);
+      feedback('Решение пропущено. Посмотри разбор и график — он поможет в следующий раз.', 'info');
+      finishTask(data);
+    } catch (e) { toast(e.message); $('skip-btn').disabled = false; }
+  }
+
+  function finishTask(data) {
+    state.solutionReady = true;
+    state.solution = data;
+    state.visibleSteps = 0;
+    $('answer-area').classList.add('hidden');
+    $('solution').classList.remove('hidden');
+    putLatex('final-answer', (state.task.topic === 'integral' ? 'F(x)=' : '\\text{Ответ: }') + data.answer_latex);
+    $('explanation').textContent = data.explanation;
+    $('solution-steps').replaceChildren();
+    $('steps-count').textContent = 'Шаг 0 из ' + (data.steps || []).length;
+    $('reveal-step').classList.remove('hidden');
+    $('reveal-step').textContent = 'Показать следующий шаг →';
+    $('graph-intro-text').textContent = ({
+      derivative:'Наклон касательной в точке равен значению производной. Перемещай точку по кривой.',
+      integral:'Все первообразные отличаются только константой C. Измени C и сравни графики.',
+      definite:'Изменяй верхнюю границу t: закрашенная область и интеграл от a до t будут меняться.',
+      limit:'Смотри, к какой высоте приближается график при подходе к точке слева и справа.'
+    })[state.task.topic];
+    switchSolutionTab('steps');
+    revealStep();
+    if (state.task.daily) loadDailyStatus();
+    setTimeout(() => $('solution').scrollIntoView({behavior:'smooth',block:'start'}), 180);
+  }
+
+  function revealStep() {
+    if (!state.solution) return;
+    const steps = state.solution.steps || [];
+    if (state.visibleSteps >= steps.length) return;
+    const step = steps[state.visibleSteps];
+    const article = el('article'); article.className = 'solve-step';
+    const head = el('div'); head.className = 'solve-step-head';
+    const index = el('span'); index.className = 'solve-step-number';index.textContent = String(state.visibleSteps + 1);
+    const title = el('span'); title.textContent = step.title; head.append(index,title);
+    const formula = el('div'); formula.className = 'solve-step-formula';
+    formula.textContent = '\\[' + step.latex + '\\]';
+    const note = el('p'); note.className = 'solve-step-note';note.textContent = step.note;
+    article.append(head,formula,note);$('solution-steps').append(article);
+    state.visibleSteps += 1;
+    $('steps-count').textContent = 'Шаг ' + state.visibleSteps + ' из ' + steps.length;
+    if (state.visibleSteps >= steps.length) {
+      $('reveal-step').textContent = 'Все шаги открыты ✓ Перейди на график ↑';
+      $('reveal-step').classList.add('hidden');
+    }
+    typeset(formula);
+  }
+
+  function switchSolutionTab(tab) {
+    state.solutionTab = tab;
+    $('steps-pane').classList.toggle('hidden',tab !== 'steps');
+    $('graph-pane').classList.toggle('hidden',tab !== 'graph');
+    document.querySelectorAll('[data-solution-tab]').forEach(btn => {
+      const active = btn.dataset.solutionTab === tab;
+      btn.classList.toggle('active',active);
+      btn.setAttribute('aria-selected',String(active));
+    });
+    if (tab === 'graph' && state.task?.graph) {
+      drawGraph(state.task.graph);
+      requestAnimationFrame(() => window.Plotly?.Plots?.resize($('plot')));
+    }
+  }
+
+  function number(v) { return typeof v === 'number' && Number.isFinite(v) ? v : null; }
+  function round(v) { return Number.isFinite(v) ? Math.round(v * 1000) / 1000 : '?'; }
+  const colors = {blue: '#2385E5', cyan: '#06B6D4', orange: '#F3A34A', purple: '#A979E0'};
+  const layoutBase = {
+    autosize: true, height: 340, margin: {l: 43, r: 12, t: 21, b: 38},
+    paper_bgcolor: '#FFFFFF', plot_bgcolor: '#FFFFFF',
+    font: {color: '#34465E', size: 11},
+    xaxis: {title: 'x', zeroline: true, zerolinecolor: '#8296B0', gridcolor: '#e6ecf2'},
+    yaxis: {title: 'y', zeroline: true, zerolinecolor: '#8296B0', gridcolor: '#e6ecf2'},
+    showlegend: true, legend: {orientation: 'h', y: -0.3, x: 0},
+    hovermode: 'x', dragmode: 'pan'
+  };
+  function curve(x, y, name, color = colors.blue, dash = 'solid') {
+    return {x, y, name, type: 'scatter', mode: 'lines', connectgaps: false,
+      line: {color, width: 3, dash}};
+  }
+  function plot(traces) {
+    if (!window.Plotly) { $('plot-caption').textContent = 'Не загрузилась библиотека графиков. Обнови приложение.'; return; }
+    // Новый Plotly срывает регистрацию кнопок только внутри своего div — остальной UI не затрагивается.
+    window.Plotly.react($('plot'), traces, JSON.parse(JSON.stringify(layoutBase)),
+      {responsive: true, displayModeBar: false, scrollZoom: false});
+  }
+
+  function control(label, min, max, value, step, update) {
+    const target = $('chart-controls'); target.replaceChildren();
+    const caption = el('label'); caption.textContent = label;
+    const slider = el('input'); slider.type = 'range'; slider.min = min; slider.max = max;
+    slider.step = step; slider.value = value;
+    slider.addEventListener('input', () => update(Number(slider.value)));
+    target.append(caption, slider);
+    update(Number(value));
+  }
+
+  function interp(x, y, target) {
+    for (let i = 1; i < x.length; i++) {
+      if (x[i] >= target && x[i - 1] <= target) {
+        if (number(y[i]) === null || number(y[i-1]) === null) return null;
+        const frac = (target - x[i - 1]) / (x[i] - x[i - 1]);
+        return y[i - 1] + (y[i] - y[i - 1]) * frac;
+      }
+    }
+    return null;
+  }
+
+  function drawGraph(g) {
+    $('chart-controls').replaceChildren();
+    const x = g.x, y = g.y;
+    if (g.kind === 'area') {
+      const limit = g.area_x.length - 1;
+      control('Перемещай верхнюю границу интеграла t', 0, limit, limit, 1, idx => {
+        const xs = g.area_x.slice(0, idx + 1);
+        const ys = g.area_y.slice(0, idx + 1);
+        const positive = ys.map(v => v === null ? null : Math.max(v, 0));
+        const negative = ys.map(v => v === null ? null : Math.min(v, 0));
+        const end = g.area_x[idx];
+        const accumulated = g.accumulated?.[idx];
+        plot([
+          {x: xs,y:positive,type:'scatter',mode:'lines',fill:'tozeroy',name:'Выше OX (+)',
+           line:{color:'#13AEBE',width:1},fillcolor:'rgba(6,182,212,0.30)'},
+          {x: xs,y:negative,type:'scatter',mode:'lines',fill:'tozeroy',name:'Ниже OX (−)',
+           line:{color:'#D8902E',width:1},fillcolor:'rgba(243,163,74,0.33)'},
+          curve(x,y,'f(x)'),
+          {x:[end,end],y:[0,interp(g.area_x,g.area_y,end)],type:'scatter',mode:'lines',
+           name:'Верхняя граница t',line:{color:'#A979E0',width:2,dash:'dot'}}
+        ]);
+        $('plot-caption').textContent = 't = ' + round(end) + ' · ∫ от ' + g.a + ' до t ≈ ' + round(accumulated)
+          + '. Зелёная часть добавляет площадь, оранжевая вычитает.';
+      });
+    } else if (g.kind === 'family') {
+      control('Изменяй C и наблюдай, как первообразная сдвигается по вертикали', -3, 3, 0, 0.5, C => {
+        const shifted = g.primitive.map(v => v === null ? null : v + C);
+        plot([curve(x, y, 'f(x)', '#a1acba', 'dot'), curve(x, shifted, 'F(x) + C', colors.purple)]);
+        $('plot-caption').textContent = 'Сейчас C = ' + C + '. Производная F(x) + C одинакова для любого C.';
+      });
+    } else if (g.kind === 'tangent') {
+      control('Перемести точку касания', 0, x.length - 1, Math.floor(x.length / 2), 1, idx => {
+        const x0 = x[idx], y0 = y[idx], slope = g.dy[idx];
+        if (number(y0) === null || number(slope) === null) return;
+        const tx = [x0 - 1, x0 + 1], ty = tx.map(v => y0 + slope * (v - x0));
+        plot([curve(x, y, 'f(x)'), curve(tx, ty, 'Касательная', colors.orange),
+          {x: [x0], y: [y0], mode: 'markers', type: 'scatter', name: 'Точка касания', marker: {size: 9, color: '#DF831B'}}]);
+        $('plot-caption').textContent = 'x = ' + round(x0) + ' · Наклон касательной f′(x) = ' + round(slope) + '.';
+      });
+    } else if (g.kind === 'limit') {
+      if (g.at === 'inf') {
+        control('Перемещай точку вправо, к бесконечности', 0, x.length - 1, 30, 1, idx => {
+          const value = y[idx];
+          plot([curve(x, y, 'f(x)'), {x: [x[idx]], y: [value], type: 'scatter', mode: 'markers',
+            name: 'x → ∞', marker: {color: colors.orange, size: 10}}]);
+          $('plot-caption').textContent = 'При x = ' + round(x[idx]) + ' функция приближается к своему пределу.';
+        });
+      } else {
+        control('Подвинь точки к пределу слева и справа', 0, 95, 55, 1, value => {
+          const distance = 0.02 + 2.6 * (1 - value / 100) ** 2;
+          const left = g.at - distance, right = g.at + distance;
+          const ly = interp(x, y, left), ry = interp(x, y, right);
+          const markerX = [], markerY = [];
+          if (ly !== null) { markerX.push(left); markerY.push(ly); }
+          if (ry !== null) { markerX.push(right); markerY.push(ry); }
+          plot([curve(x, y, 'f(x)'),
+            ...(Number.isFinite(g.limit) ? [curve([x[0],x[x.length-1]],[g.limit,g.limit],'Предельное значение',colors.cyan,'dash')] : []),
+            ...(Number.isFinite(g.limit) && !g.defined_at ? [{x:[g.at],y:[g.limit],type:'scatter',mode:'markers',name:'Выколотая точка',marker:{size:11,color:'#fff',line:{width:2,color:colors.purple}}}] : []),
+            {x: markerX, y: markerY, type: 'scatter', mode: 'markers', name: 'С двух сторон',
+             marker: {size: 10, color: colors.orange}}]);
+          $('plot-caption').textContent = 'x → ' + round(g.at) + ' слева и справа · расстояние ' + round(distance) + '. Высота стремится к ' + round(g.limit) + (g.defined_at ? '.' : '. Пустая точка означает: значение функции в самой точке не задано.');
+        });
+      }
+    }
+  }
+
+  document.querySelectorAll('.topic').forEach(btn => btn.addEventListener('click', () => {
+    state.topic = btn.dataset.topic;
+    $('difficulty-topic').textContent = TOPIC_NAMES[state.topic];
+    show('difficulty');
+  }));
+  document.querySelectorAll('[data-difficulty]').forEach(btn => btn.addEventListener('click', () => {
+    state.difficulty = btn.dataset.difficulty; newTask();
+  }));
+  document.querySelectorAll('.bottom-nav button').forEach(btn => btn.addEventListener('click', () => show(btn.dataset.screen)));
+  $('back-from-difficulty').addEventListener('click', () => show('home'));
+  $('back-from-task').addEventListener('click', () => show('home'));
+  $('level-pill').addEventListener('click', () => show('profile'));
+  $('check-btn').addEventListener('click', submit);
+  $('hint-btn').addEventListener('click', hint);
+  $('skip-btn').addEventListener('click', skip);
+  $('next-btn').addEventListener('click', newTask);
+  $('daily-open').addEventListener('click', openDaily);
+  $('lessons-open').addEventListener('click', () => show('theory'));
+  $('reveal-step').addEventListener('click', revealStep);
+  document.querySelectorAll('[data-solution-tab]').forEach(btn => btn.addEventListener('click', () => switchSolutionTab(btn.dataset.solutionTab)));
+  $('answer-input').addEventListener('keydown', e => { if (e.key === 'Enter') submit(); });
+  loadProfile();
+  loadDailyStatus();
+})();

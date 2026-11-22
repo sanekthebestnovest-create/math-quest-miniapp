@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#071b3c">
+  <meta name="description" content="Math Quest РХТУ — интерактивный математический тренажёр с пошаговыми решениями и графиками.">
+  <title>Math Quest | РХТУ</title>
+  <link rel="icon" href="/static/logo.webp" type="image/webp">
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="https://telegram.org/js/telegram-web-app.js?65"></script>
+  <script src="/static/plotly.min.js" defer></script>
+  <script>window.MathJax={tex:{inlineMath:[['$','$']],displayMath:[['\\[','\\]']]},options:{skipHtmlTags:['script','noscript','style','textarea','pre','code']}};</script>
+  <script src="/static/mathjax-tex-svg.js" defer></script>
+  <script src="/static/lessons.js" defer></script>
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+<div class="page-frame">
+  <header class="topbar">
+    <div class="brand">
+      <img class="brand-icon" src="/static/logo.webp" alt="Логотип Math Quest">
+      <div><div class="eyebrow">МАТЕМАТИЧЕСКИЙ ТРЕНАЖЁР · РХТУ</div><div class="brand-name">Math Quest <span>✦</span></div></div>
+    </div>
+    <button id="level-pill" class="level-pill" type="button" aria-label="Мой уровень">★ Ур. 1</button>
+  </header>
+
+  <main>
+    <section id="screen-home" class="screen active">
+      <div class="hero">
+        <div class="hero-eyebrow">ТВОЯ МАТЕМАТИЧЕСКАЯ ЭКСПЕДИЦИЯ</div>
+        <h1>Понимай формулы.<br><em>Видь математику.</em></h1>
+        <p>Производные, интегралы и пределы — с интерактивными графиками и наградами.</p>
+        <div class="hero-decor">∫ <span>f′(x)</span> ∞</div>
+      </div>
+      <button id="daily-open" class="daily-banner" type="button">
+        <span class="daily-mark">⚡</span>
+        <span class="daily-body"><small>ЗАДАНИЕ ДНЯ · +25 БОНУСНЫХ XP</small><strong>Ежедневный математический вызов</strong><span id="daily-status">Реши задачу дня и получи награду</span></span>
+        <span class="daily-arrow">→</span>
+      </button>
+      <div class="stat-row">
+        <div class="stat"><span class="stat-caption">ОПЫТ</span><strong id="home-xp">0 XP</strong><div class="progress"><div id="home-progress"></div></div></div>
+        <div class="stat"><span class="stat-caption">СЕРИЯ</span><strong id="home-streak">🔥 0</strong><small>правильных подряд</small></div>
+      </div>
+      <div class="section-heading"><h2>Выбирай тему</h2><span>4 направления</span></div>
+      <div class="topic-grid">
+        <button class="topic" data-topic="derivative"><span class="topic-symbol violet">f′</span><strong>Производные</strong><small>Касательные к кривым</small><span class="topic-arrow">↗</span></button>
+        <button class="topic" data-topic="integral"><span class="topic-symbol blue">∫</span><strong>Первообразные</strong><small>Семейства функций</small><span class="topic-arrow">↗</span></button>
+        <button class="topic" data-topic="definite"><span class="topic-symbol cyan">∫ₐᵇ</span><strong>Площади</strong><small>Определённый интеграл</small><span class="topic-arrow">↗</span></button>
+        <button class="topic" data-topic="limit"><span class="topic-symbol gold">∞</span><strong>Пределы</strong><small>Приближение к точке</small><span class="topic-arrow">↗</span></button>
+      </div>
+      <button type="button" id="lessons-open" class="theory-promo">
+        <span class="theory-icon">📖</span><span><strong>Не знаешь, с чего начать?</strong><small>12 коротких уроков с формулами и примерами</small></span><span class="theory-arrow">→</span>
+      </button>
+      <p class="quiet-note">Проект для тренировки математического анализа. Неофициальное студенческое приложение, не сервис университета.</p>
+    </section>
+
+    <section id="screen-difficulty" class="screen">
+      <button class="back-link" type="button" id="back-from-difficulty">← К темам</button>
+      <div class="panel-spacer"></div>
+      <span class="section-kicker">НОВЫЙ МАРШРУТ</span><h1 id="difficulty-topic">Производные</h1>
+      <p class="muted">Выбери сложность. Чем труднее задача, тем больше XP.</p>
+      <div class="difficulty-list">
+        <button data-difficulty="easy"><span class="diff-emoji">🟢</span><span><strong>Легко</strong><small>Начальные задачи</small></span><b>+10 XP →</b></button>
+        <button data-difficulty="medium"><span class="diff-emoji">🟡</span><span><strong>Средне</strong><small>Формулы и правила</small></span><b>+20 XP →</b></button>
+        <button data-difficulty="hard"><span class="diff-emoji">🔴</span><span><strong>Сложно</strong><small>Продвинутые задания</small></span><b>+30 XP →</b></button>
+      </div>
+    </section>
+
+    <section id="screen-task" class="screen">
+      <button class="back-link" type="button" id="back-from-task">← Сменить тему</button>
+      <div class="task-heading"><span id="task-topic" class="section-kicker">ЗАДАНИЕ</span><span id="task-xp" class="xp-tag">+10 XP</span></div>
+      <div id="daily-indicator" class="daily-indicator hidden">⚡ Ежедневное задание · +25 XP за верный ответ</div>
+      <div class="task-card">
+        <div class="eyebrow">РЕШИ ЗАДАНИЕ</div>
+        <div class="formula" id="task-formula">\[\int x^2\,dx\]</div>
+        <p class="muted compact">Записывай степени через ^, например: x^2. Для первообразной +C необязательно.</p>
+      </div>
+      <div id="answer-area" class="answer-area">
+        <label for="answer-input">Твой ответ</label>
+        <input id="answer-input" type="text" maxlength="120" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Например: x^3/3">
+        <button type="button" class="primary-btn" id="check-btn">Проверить решение <span>→</span></button>
+        <div class="inline-actions"><button id="hint-btn" type="button">💡 Подсказка</button><button id="skip-btn" type="button">Пропустить →</button></div>
+      </div>
+      <div class="feedback hidden" id="feedback" role="status" aria-live="polite"></div>
+      <div id="solution" class="solution hidden">
+        <div class="solution-title"><span>📐</span><div><strong>Понимаем решение</strong><small>По шагам и с интерактивной геометрией</small></div></div>
+        <div class="final-answer" id="final-answer"></div>
+        <div class="solution-tabs" role="tablist" aria-label="Как разобрать решение">
+          <button id="step-tab" class="active" type="button" role="tab" aria-selected="true" data-solution-tab="steps">1 · По шагам</button>
+          <button id="graph-tab" type="button" role="tab" aria-selected="false" data-solution-tab="graph">2 · Объясни графиком</button>
+        </div>
+        <div id="steps-pane" class="solution-pane">
+          <p class="explanation" id="explanation"></p>
+          <div class="step-progress"><span id="steps-count">Шаг 0 из 0</span><span>Двигайся в своём темпе</span></div>
+          <div id="solution-steps" class="solution-steps"></div>
+          <button id="reveal-step" class="step-reveal" type="button">Показать следующий шаг →</button>
+        </div>
+        <div id="graph-pane" class="solution-pane hidden">
+          <div class="graph-intro"><strong>🔎 Геометрический смысл</strong><p id="graph-intro-text"></p></div>
+          <div class="chart-controls" id="chart-controls"></div>
+          <div id="plot" class="plot" aria-label="Интерактивный математический график"></div>
+          <p id="plot-caption" class="chart-caption"></p>
+          <p class="graph-help">Двигай ползунок и наблюдай, как меняется график и математический результат.</p>
+        </div>
+        <button class="primary-btn" type="button" id="next-btn">Следующая задача <span>→</span></button>
+      </div>
+    </section>
+
+    <section id="screen-profile" class="screen">
+      <span class="section-kicker">ЛИЧНЫЙ КАБИНЕТ</span><h1>Твой прогресс</h1>
+      <div class="profile-card"><img src="/static/logo.webp" alt="" aria-hidden="true"><div><strong id="profile-name">Студент</strong><span id="profile-level">Уровень 1</span></div></div>
+      <div class="profile-stats">
+        <div><small>Опыт</small><strong id="profile-xp">0 XP</strong></div>
+        <div><small>Решено</small><strong id="profile-solved">0</strong></div>
+        <div><small>Ошибки</small><strong id="profile-mistakes">0</strong></div>
+        <div><small>Лучшая серия</small><strong id="profile-best">0</strong></div>
+      </div>
+      <div class="section-heading" style="margin-top:24px"><h2>Коллекция достижений</h2><span id="badges-counter">0 / 7 открыто</span></div>
+      <div id="achievements" class="achievements"></div>
+      <p class="quiet-note">В таблице лидеров используются псевдонимы, а не имена из Telegram.</p>
+    </section>
+
+    <section id="screen-theory" class="screen">
+      <span class="section-kicker">БИБЛИОТЕКА РХТУ</span><h1>Учись понимать</h1>
+      <p class="muted">Короткие уроки с правилами, примерами и кнопкой для практики. Начни с темы, которая нужна тебе сегодня.</p>
+      <div id="lesson-filters" class="lesson-filters" aria-label="Фильтр тем"></div>
+      <div id="lesson-list" class="lesson-list"></div>
+    </section>
+
+    <section id="screen-top" class="screen">
+      <span class="section-kicker">СОРЕВНОВАНИЕ</span><h1>Таблица лидеров 🏆</h1>
+      <p class="muted">Рейтинг по накопленному опыту.</p>
+      <div id="leaders" class="leaders"></div>
+    </section>
+  </main>
+
+  <nav class="bottom-nav" aria-label="Навигация">
+    <button class="active" type="button" data-screen="home"><span>⌂</span><small>Главная</small></button>
+    <button type="button" data-screen="task"><span>∫</span><small>Задачи</small></button>
+    <button type="button" data-screen="theory"><span>▤</span><small>Теория</small></button>
+    <button type="button" data-screen="top"><span>♜</span><small>Рейтинг</small></button>
+    <button type="button" data-screen="profile"><span>◎</span><small>Профиль</small></button>
+  </nav>
+</div>
+<div id="toast" class="toast hidden" role="alert"></div>
+</body>
+</html>
