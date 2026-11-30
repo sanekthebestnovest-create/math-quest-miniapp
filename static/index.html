@@ -7,13 +7,13 @@
   <meta name="description" content="Math Quest РХТУ — интерактивный математический тренажёр с пошаговыми решениями и графиками.">
   <title>Math Quest | РХТУ</title>
   <link rel="icon" href="/static/logo.webp" type="image/webp">
-  <link rel="stylesheet" href="/static/style.css">
+  <link rel="stylesheet" href="/static/style.css?v=31">
   <script src="https://telegram.org/js/telegram-web-app.js?65"></script>
   <script src="/static/plotly.min.js" defer></script>
   <script>window.MathJax={tex:{inlineMath:[['$','$']],displayMath:[['\\[','\\]']]},options:{skipHtmlTags:['script','noscript','style','textarea','pre','code']}};</script>
   <script src="/static/mathjax-tex-svg.js" defer></script>
   <script src="/static/lessons.js" defer></script>
-  <script src="/static/app.js?v=3" defer></script>
+  <script src="/static/app.js?v=31" defer></script>
   <script src="/static/math_input.js?v=3" defer></script>
 </head>
 <body>
@@ -53,6 +53,7 @@
       <button type="button" id="lessons-open" class="theory-promo">
         <span class="theory-icon">📖</span><span><strong>Не знаешь, с чего начать?</strong><small>12 коротких уроков с формулами и примерами</small></span><span class="theory-arrow">→</span>
       </button>
+      <button type="button" class="feedback-link" data-open-review><span aria-hidden="true">✎</span><span><strong>Оставить отзыв</strong><small>Помоги сделать Math Quest лучше</small></span><span aria-hidden="true">→</span></button>
       <p class="quiet-note">Проект для тренировки математического анализа. Неофициальное студенческое приложение, не сервис университета.</p>
     </section>
 
@@ -121,6 +122,7 @@
       </div>
       <div class="section-heading" style="margin-top:24px"><h2>Коллекция достижений</h2><span id="badges-counter">0 / 7 открыто</span></div>
       <div id="achievements" class="achievements"></div>
+      <button type="button" class="feedback-link" data-open-review><span aria-hidden="true">✎</span><span><strong>Оставить отзыв</strong><small>Помоги сделать Math Quest лучше</small></span><span aria-hidden="true">→</span></button>
       <p class="quiet-note">В таблице лидеров используются псевдонимы, а не имена из Telegram.</p>
     </section>
 
@@ -129,6 +131,31 @@
       <p class="muted">Короткие уроки с правилами, примерами и кнопкой для практики. Начни с темы, которая нужна тебе сегодня.</p>
       <div id="lesson-filters" class="lesson-filters" aria-label="Фильтр тем"></div>
       <div id="lesson-list" class="lesson-list"></div>
+    </section>
+
+    <section id="screen-review" class="screen">
+      <button class="back-link" type="button" id="review-back">← Назад</button>
+      <span class="section-kicker">ОБРАТНАЯ СВЯЗЬ</span><h1>Помоги нам стать лучше</h1>
+      <p class="muted">Что удобно, что мешает учиться, чего не хватает? Отзывы читает команда Math Quest.</p>
+      <form id="review-form" class="review-card">
+        <fieldset class="review-rating"><legend>Как тебе приложение?</legend>
+          <div class="review-stars">
+            <label><input type="radio" name="rating" value="1" required><span aria-hidden="true">★</span><small>1</small><span class="sr-only">из 5</span></label>
+            <label><input type="radio" name="rating" value="2"><span aria-hidden="true">★</span><small>2</small><span class="sr-only">из 5</span></label>
+            <label><input type="radio" name="rating" value="3"><span aria-hidden="true">★</span><small>3</small><span class="sr-only">из 5</span></label>
+            <label><input type="radio" name="rating" value="4"><span aria-hidden="true">★</span><small>4</small><span class="sr-only">из 5</span></label>
+            <label><input type="radio" name="rating" value="5"><span aria-hidden="true">★</span><small>5</small><span class="sr-only">из 5</span></label>
+          </div><div class="review-scale"><span>Неудобно</span><span>Отлично</span></div>
+        </fieldset>
+        <label for="review-category">Тема отзыва</label>
+        <select id="review-category"><option value="general">Общее впечатление</option><option value="bug">Ошибка</option><option value="idea">Предложение</option><option value="math">Задания и теория</option><option value="interface">Удобство интерфейса</option></select>
+        <label for="review-message">Твой отзыв</label>
+        <textarea id="review-message" minlength="5" maxlength="2000" rows="5" required placeholder="Например: хотелось бы больше задач на интегрирование по частям…"></textarea>
+        <div class="review-counter" id="review-counter">0 / 2000</div>
+        <p class="review-privacy">Оценка, тема и текст будут переданы через сервис Formspree команде по электронной почте. Имя, Telegram ID и контакты автоматически не отправляются. Не указывай личные данные, пароли и токены.</p>
+        <button type="submit" class="primary-btn" id="review-send">Отправить отзыв <span>→</span></button>
+        <div class="feedback hidden" id="review-status" role="status" aria-live="polite"></div>
+      </form>
     </section>
 
     <section id="screen-top" class="screen">

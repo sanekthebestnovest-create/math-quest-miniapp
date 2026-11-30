@@ -406,6 +406,61 @@
     }
   }
 
+  // Обратная связь: не отправляем повторно, пока запрос выполняется.
+  let reviewReturn = 'home';
+  let sendingReview = false;
+  const reviewForm = $('review-form');
+  function updateReviewStars() {
+    const score = Number(reviewForm.elements.rating.value || 0);
+    reviewForm.querySelectorAll('.review-stars label').forEach((label, i) => {
+      label.classList.toggle('filled', i < score);
+    });
+  }
+  function reviewStatus(text, kind) {
+    const node = $('review-status');
+    node.textContent = text;
+    node.className = 'feedback ' + kind;
+  }
+  document.querySelectorAll('[data-open-review]').forEach(button => button.addEventListener('click', () => {
+    reviewReturn = button.closest('.screen').id === 'screen-profile' ? 'profile' : 'home';
+    show('review');
+  }));
+  $('review-back').addEventListener('click', () => show(reviewReturn));
+  reviewForm.addEventListener('change', updateReviewStars);
+  $('review-message').addEventListener('input', () => {
+    $('review-counter').textContent = $('review-message').value.length + ' / 2000';
+  });
+  reviewForm.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (sendingReview) return;
+    const message = $('review-message').value.trim();
+    const rating = Number(reviewForm.elements.rating.value);
+    if (rating < 1 || rating > 5 || message.length < 5) {
+      reviewStatus('Поставь оценку и напиши хотя бы 5 символов.', 'wrong');
+      return;
+    }
+    sendingReview = true;
+    const send = $('review-send');
+    const fields = Array.from(reviewForm.querySelectorAll('input, select, textarea, button'));
+    fields.forEach(field => field.disabled = true);
+    send.textContent = 'Отправляем…';
+    reviewStatus('Отправляем отзыв…', 'info');
+    try {
+      const result = await api('feedback', {rating, category: $('review-category').value, message});
+      if (result.ok !== true) throw new Error('Сервис не подтвердил отправку.');
+      reviewForm.reset();
+      updateReviewStars();
+      $('review-counter').textContent = '0 / 2000';
+      reviewStatus('✓ Спасибо! Сервис принял отзыв для отправки команде.', 'correct');
+    } catch (error) {
+      reviewStatus(error.message || 'Не удалось отправить отзыв. Попробуй позже.', 'wrong');
+    } finally {
+      fields.forEach(field => field.disabled = false);
+      sendingReview = false;
+      send.textContent = 'Отправить отзыв →';
+    }
+  });
+
   document.querySelectorAll('.topic').forEach(btn => btn.addEventListener('click', () => {
     state.topic = btn.dataset.topic;
     $('difficulty-topic').textContent = TOPIC_NAMES[state.topic];
