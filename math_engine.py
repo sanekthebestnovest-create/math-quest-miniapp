@@ -38,28 +38,72 @@ class GeneratedTask:
 SAFE_FUNCS = {'sin': sp.sin, 'cos': sp.cos, 'tan': sp.tan,
               'exp': sp.exp, 'log': sp.log, 'ln': sp.log,
               'sqrt': sp.sqrt, 'Abs': sp.Abs, 'abs': sp.Abs}
-SAFE_NAMES = {'x': X, 'C': sp.Symbol('C', real=True), 'pi': sp.pi, 'E': sp.E}
+SAFE_NAMES = {'x': X, 'C': sp.Symbol('C', real=True), 'pi': sp.pi, 'E': sp.E, 'e': sp.E}
+
+
+def _normalize_input(raw: str) -> str:
+    """Converts conventional handwritten-style math into a safe Python expression.
+
+    This is tokenization, not eval: unknown names and operators are rejected.
+    """
+    if not isinstance(raw, str):
+        raise ValueError('Ответ должен быть строкой.')
+    if not raw.strip() or len(raw) > 120:
+        raise ValueError('Напиши выражение длиной от 1 до 120 символов.')
+
+    # Familiar notation from mobile mathematical keyboards.
+    raw = (raw.strip().replace('−', '-').replace('–', '-').replace('—', '-')
+           .replace('×', '*').replace('·', '*').replace('⋅', '*')
+           .replace('÷', '/').replace('π', 'pi').replace('²', '^2')
+           .replace('³', '^3').replace('¹', '^1').replace('⁰', '^0')
+           .replace('ˣ', '^x').replace(',', '.').replace('^', '**'))
+    raw = re.sub(r'√\s*\(', 'sqrt(', raw)
+    raw = re.sub(r'√\s*x\b', 'sqrt(x)', raw)
+    raw = re.sub(r'√\s*(\d+(?:\.\d+)?)', r'sqrt(\1)', raw)
+
+    token_re = re.compile(r'(?:\d+(?:\.\d+)?|sin|cos|tan|tg|sqrt|exp|log|ln|abs|Abs|pi|[xCeE]|\*\*|[+*/()\-])')
+    toks = []
+    i = 0
+    while i < len(raw):
+        if raw[i].isspace():
+            i += 1
+            continue
+        m = token_re.match(raw, i)
+        if not m:
+            raise ValueError('Не удалось прочитать часть формулы. Используй x, e, sin, cos, ln, sqrt и скобки.')
+        tok = m.group()
+        toks.append(tok)
+        i = m.end()
+    if len(toks) > 75:
+        raise ValueError('Слишком длинное выражение.')
+
+    names = {'x', 'C', 'e', 'E', 'pi'}
+    funcs = {'sin', 'cos', 'tan', 'tg', 'sqrt', 'exp', 'log', 'ln', 'abs', 'Abs'}
+    def ends_value(tok):
+        return tok == ')' or tok in names or tok[0].isdigit()
+    def begins_value(tok):
+        return tok == '(' or tok in names or tok in funcs or tok[0].isdigit()
+
+    pieces = []
+    for idx, tok in enumerate(toks):
+        if idx and ends_value(toks[idx - 1]) and begins_value(tok):
+            pieces.append('*')
+        pieces.append('tan' if tok == 'tg' else tok)
+    return ''.join(pieces)
 
 
 def parse_answer(raw: str) -> sp.Expr:
-    """Ограниченный парсер без исполнения произвольного Python-кода."""
-    if not isinstance(raw, str):
-        raise ValueError('Ответ должен быть строкой.')
-    raw = raw.strip().replace('^', '**').replace('π', 'pi').replace('−', '-')
-    raw = re.sub(r'(?<=\d)(?=[A-Za-z(])', '*', raw)
-    raw = re.sub(r'(?<=\))(?=[\dx(])', '*', raw)
-    raw = re.sub(r'(?<=x)(?=\()', '*', raw)
-    if not raw or len(raw) > 120:
-        raise ValueError('Напиши выражение длиной от 1 до 120 символов.')
+    """Safe math parser. Accepts 4e^x, 2x, sin(x), √(x), 0,5, etc."""
+    raw = _normalize_input(raw)
     try:
         tree = ast.parse(raw, mode='eval')
     except SyntaxError as exc:
-        raise ValueError('Не удалось прочитать формулу. Например, пиши 3*x^2.') from exc
-    if sum(1 for _ in ast.walk(tree)) > 65:
+        raise ValueError('Проверь скобки и знаки. Например: 4e^x, 2x, x^2/2.') from exc
+    if sum(1 for _ in ast.walk(tree)) > 75:
         raise ValueError('Слишком сложное выражение.')
 
     def convert(node, depth=0):
-        if depth > 15:
+        if depth > 18:
             raise ValueError('Слишком много вложенных скобок.')
         if isinstance(node, ast.Constant) and type(node.value) in (int, float):
             if len(str(node.value)) > 10 or abs(node.value) > 100000:
@@ -73,6 +117,9 @@ def parse_answer(raw: str) -> sp.Expr:
         if isinstance(node, ast.BinOp):
             left = convert(node.left, depth + 1)
             if isinstance(node.op, ast.Pow):
+                # Natural e^x, e^(2x), e^(x²+1): exponent may contain x.
+                if left == sp.E:
+                    return sp.exp(convert(node.right, depth + 1))
                 exponent_node = node.right
                 if isinstance(exponent_node, ast.Constant) and type(exponent_node.value) is int:
                     exponent = exponent_node.value
@@ -82,7 +129,7 @@ def parse_answer(raw: str) -> sp.Expr:
                       type(exponent_node.operand.value) is int):
                     exponent = -exponent_node.operand.value
                 else:
-                    raise ValueError('Степень должна быть целым числом от −12 до 12.')
+                    raise ValueError('Для обычной степени используй целое число от −12 до 12; e^x разрешено.')
                 if not -12 <= exponent <= 12:
                     raise ValueError('Степень должна быть от −12 до 12.')
                 return left ** exponent
@@ -94,7 +141,7 @@ def parse_answer(raw: str) -> sp.Expr:
         if (isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
             and node.func.id in SAFE_FUNCS and len(node.args) == 1 and not node.keywords):
             return SAFE_FUNCS[node.func.id](convert(node.args[0], depth + 1))
-        raise ValueError('Разрешены числа, x, + − * / ^, скобки, sin, cos, exp, log, sqrt.')
+        raise ValueError('Используй числа, x, e, степени, скобки, sin, cos, ln, sqrt.')
     result = convert(tree.body)
     if result.has(sp.nan, sp.zoo) or result in (sp.oo, -sp.oo):
         raise ValueError('В ответе не должно быть деления на ноль.')
