@@ -13,7 +13,8 @@
   <script>window.MathJax={tex:{inlineMath:[['$','$']],displayMath:[['\\[','\\]']]},options:{skipHtmlTags:['script','noscript','style','textarea','pre','code']}};</script>
   <script src="/static/mathjax-tex-svg.js" defer></script>
   <script src="/static/lessons.js" defer></script>
-  <script src="/static/app.js" defer></script>
+  <script src="/static/app.js?v=3" defer></script>
+  <script src="/static/math_input.js?v=3" defer></script>
 </head>
 <body>
 <div class="page-frame">
@@ -74,11 +75,13 @@
       <div class="task-card">
         <div class="eyebrow">РЕШИ ЗАДАНИЕ</div>
         <div class="formula" id="task-formula">\[\int x^2\,dx\]</div>
-        <p class="muted compact">Записывай степени через ^, например: x^2. Для первообразной +C необязательно.</p>
+        <p class="muted compact">Записывай степени через ^, например: x^2. Экспоненту можно вводить как e^x или exp(x). Для первообразной +C необязательно.</p>
       </div>
       <div id="answer-area" class="answer-area">
-        <label for="answer-input">Твой ответ</label>
-        <input id="answer-input" type="text" maxlength="120" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Например: x^3/3">
+        <div class="answer-head"><label for="answer-input">Твой ответ</label><small>Пиши как в тетради — без специальных команд</small></div>
+        <div class="answer-field"><input id="answer-input" type="text" maxlength="120" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Например: 4e^x или x²/2" aria-describedby="answer-preview-status"><button id="answer-clear" type="button" aria-label="Очистить ответ">✕</button></div>
+        <div class="answer-preview" aria-live="off"><div class="answer-preview-title"><span>ПРЕДПРОСМОТР ФОРМУЛЫ</span><small id="answer-preview-status">Можно использовать клавиатуру ниже или обычный ввод</small></div><div id="answer-preview-math" class="answer-preview-math empty">Твоя формула появится здесь</div></div>
+        <div class="math-editor"><div class="math-editor-header"><strong>Математическая клавиатура</strong><button id="math-keys-toggle" aria-expanded="true" type="button">Скрыть кнопки</button></div><div class="math-keys" id="math-keys"></div><small>Для степени нажми xⁿ или eˣ и введи показатель между скобками. Можно также печатать обычной клавиатурой.</small></div>
         <button type="button" class="primary-btn" id="check-btn">Проверить решение <span>→</span></button>
         <div class="inline-actions"><button id="hint-btn" type="button">💡 Подсказка</button><button id="skip-btn" type="button">Пропустить →</button></div>
       </div>

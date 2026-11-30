@@ -109,6 +109,7 @@
     $('daily-indicator').classList.toggle('hidden', !task.daily);
     putLatex('task-formula', task.question_latex);
     $('answer-input').value = '';
+    window.MathQuestMathInput?.refresh();
     $('answer-input').disabled = false;
     $('check-btn').disabled = false;
     $('hint-btn').disabled = false;
@@ -186,7 +187,7 @@
       const time = el('span'); time.textContent = '◷ ' + lesson.duration; meta.append(topic, time);
       const h = el('h3'); h.textContent = lesson.title;
       const intro = el('p'); intro.textContent = lesson.intro;
-      const latex = el('div'); latex.className = 'lesson-math'; latex.textContent = '\[' + lesson.formula + '\]';
+      const latex = el('div'); latex.className = 'lesson-math'; latex.textContent = '\\[' + lesson.formula + '\\]';
       const example = el('div'); example.className = 'lesson-example'; example.textContent = '💡 ' + lesson.example;
       const practice = el('button'); practice.type = 'button'; practice.textContent = 'Практиковаться по теме →';
       practice.addEventListener('click', () => {state.topic = lesson.topic; state.difficulty = lesson.difficulty; newTask();});
