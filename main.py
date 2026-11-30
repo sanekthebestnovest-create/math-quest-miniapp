@@ -10,6 +10,7 @@ import hmac
 import json
 import logging
 import os
+import re
 import secrets
 import sqlite3
 import time
@@ -36,6 +37,8 @@ USE_POSTGRES = bool(DATABASE_URL)
 BOT_TOKEN = os.getenv('BOT_TOKEN', '').strip()
 APP_URL = (os.getenv('APP_URL') or os.getenv('RENDER_EXTERNAL_URL') or '').rstrip('/')
 DEMO_MODE = os.getenv('DEMO_MODE', '0') == '1'
+FEEDBACK_FORM_ID = os.getenv('FEEDBACK_FORM_ID', '').strip()
+FEEDBACK_COOLDOWN = 120
 WEBHOOK_SECRET = hashlib.sha256(('webhook:' + BOT_TOKEN).encode()).hexdigest() if BOT_TOKEN else ''
 
 
@@ -142,6 +145,10 @@ def setup_db():
             task_id TEXT NOT NULL,
             PRIMARY KEY (user_id, day)
         )''')
+        con.execute(f'''CREATE TABLE IF NOT EXISTS feedback_limits (
+            user_id {id_type} PRIMARY KEY,
+            last_attempt INTEGER NOT NULL
+        )''')
         con.execute('CREATE INDEX IF NOT EXISTS idx_tasks_user ON tasks(user_id, created_at)')
         # Миграция предыдущей локальной версии, где ещё не было решений и ежедневных задач.
         if USE_POSTGRES:
@@ -209,6 +216,8 @@ def validate_init_data(raw: str) -> tuple[int, str]:
         pairs = parse_qsl(raw, keep_blank_values=True, strict_parsing=True)
         data = dict(pairs)
         received = data.pop('hash')
+        # Для HMAC по BOT_TOKEN исключается только hash.
+        # signature (Ed25519) остаётся в data-check-string, если Telegram её прислал.
         if len(pairs) != len({key for key, _ in pairs}):
             raise ValueError('Повторяющийся параметр')
         auth_date = int(data['auth_date'])
@@ -226,7 +235,20 @@ def validate_init_data(raw: str) -> tuple[int, str]:
             raise ValueError('Неверный ID')
         return user_id, f'Студент #{user_id % 10000:04d}'
     except (ValueError, KeyError, TypeError, json.JSONDecodeError) as exc:
-        raise HTTPException(401, 'Авторизация Telegram не прошла. Закрой и открой Mini App заново.') from exc
+        # Не логируем initData, hash, user и BOT_TOKEN: это секретные данные.
+        # Только тип ошибки, чтобы можно было найти причину по журналу Render.
+        reason = str(exc)
+        log.warning('Telegram Mini App auth: %s', reason if reason in (
+            'Устаревшая авторизация', 'Неверная подпись', 'Повторяющийся параметр',
+            'Неверный ID') else type(exc).__name__)
+        if reason == 'Неверная подпись':
+            message = ('Подпись Telegram не совпадает. Проверь, что BOT_TOKEN на Render '
+                       'принадлежит именно боту, из которого открыто приложение.')
+        elif reason == 'Устаревшая авторизация':
+            message = 'Срок авторизации истёк. Полностью закрой Mini App и открой его из Telegram заново.'
+        else:
+            message = 'Не удалось проверить данные Telegram. Открой Mini App из меню своего бота.'
+        raise HTTPException(401, message) from exc
 
 
 def ensure_player(user_id: int, nickname: str):
@@ -267,6 +289,60 @@ class TaskAction(Auth):
 
 class Submission(TaskAction):
     answer: str = Field(min_length=1, max_length=150)
+
+
+class FeedbackSubmission(Auth):
+    rating: int = Field(ge=1, le=5, strict=True)
+    category: str = Field(max_length=24)
+    message: str = Field(min_length=5, max_length=2000)
+
+
+FEEDBACK_CATEGORIES = {
+    'general': 'Общее впечатление', 'bug': 'Ошибка',
+    'idea': 'Предложение', 'math': 'Задания и теория', 'interface': 'Удобство интерфейса'
+}
+
+
+def reserve_feedback_attempt(user_id: int) -> None:
+    now = int(time.time())
+    with db() as con:
+        changed = con.execute("""INSERT INTO feedback_limits (user_id, last_attempt)
+            VALUES (?, ?) ON CONFLICT(user_id) DO UPDATE SET last_attempt=excluded.last_attempt
+            WHERE feedback_limits.last_attempt <= ?""", (user_id, now, now - FEEDBACK_COOLDOWN))
+        if changed.rowcount != 1:
+            raise HTTPException(429, 'Между отправками отзывов должно пройти две минуты.')
+
+
+@app.post('/api/feedback')
+def submit_feedback(payload: FeedbackSubmission):
+    user_id, _ = validate_init_data(payload.init_data)
+    if DEMO_MODE:
+        raise HTTPException(503, 'Отправка отзывов доступна только в опубликованном приложении.')
+    if not re.fullmatch(r'[a-zA-Z0-9]{5,32}', FEEDBACK_FORM_ID):
+        raise HTTPException(503, 'Команда ещё не подключила почту для отзывов. Попробуй позже.')
+    message = payload.message.strip()
+    if len(message) < 5 or payload.category not in FEEDBACK_CATEGORIES:
+        raise HTTPException(400, 'Выбери тему и напиши отзыв (от 5 символов).')
+    reserve_feedback_attempt(user_id)
+    # На внешний сервис передаём только добровольно введённый отзыв и оценку.
+    # Никаких Telegram ID, имён, initData, токенов или почты студента.
+    try:
+        response = httpx.post(
+            'https://formspree.io/f/' + FEEDBACK_FORM_ID,
+            json={'subject': 'Math Quest — новый отзыв',
+                  'Оценка': f'{payload.rating}/5',
+                  'Тема': FEEDBACK_CATEGORIES[payload.category],
+                  'message': message},
+            headers={'Accept': 'application/json'}, timeout=12.0, follow_redirects=False,
+        )
+        result = response.json()
+        if not response.is_success or not isinstance(result, dict) or result.get('ok') is not True:
+            log.warning('Feedback provider did not accept submission: HTTP %s', response.status_code)
+            raise HTTPException(502, 'Сервис отзывов не подтвердил отправку. Текст остался в форме; попробуй через две минуты.')
+    except (httpx.HTTPError, ValueError):
+        log.warning('Feedback provider connection or response error')
+        raise HTTPException(502, 'Не удалось подтвердить отправку отзыва. Текст остался в форме; попробуй через две минуты.')
+    return {'ok': True}
 
 
 @app.get('/')
