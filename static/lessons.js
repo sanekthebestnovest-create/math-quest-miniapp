@@ -47,5 +47,9 @@ window.MATH_QUEST_LESSONS = [
   {topic:'limit', difficulty:'hard', title:'Первый замечательный предел', duration:'6 мин',
    intro:'Когда аргумент синуса стремится к нулю, отношение sin(t)/t стремится к единице. Это помогает находить пределы отношений синусов.',
    formula:String.raw`\lim_{t\to 0}\frac{\sin t}{t}=1`,
-   example:'Например: lim при x→0 выражения sin(3x)/sin(2x) равен 3/2.'}
+   example:'Например: lim при x→0 выражения sin(3x)/sin(2x) равен 3/2.'},
+  {topic:'partial',difficulty:'easy',title:'Частная производная',duration:'4 мин',intro:'Для производной по m считаем p постоянной. Правила те же, что для одной переменной.',formula:String.raw`f(m,p)=m^2p+3p,\quad f_m'=2mp`,example:'Если дифференцировать по p, получим m²+3. Если по m — 2mp.'},
+  {topic:'partial',difficulty:'medium',title:'Сложная функция двух переменных',duration:'5 мин',intro:'Фиксируем одну переменную и применяем правило цепочки к внутренней функции.',formula:String.raw`\frac{\partial}{\partial m}e^{mp}=pe^{mp}`,example:'При производной по p множителем станет m.'},
+  {topic:'partial',difficulty:'hard',title:'Вторые частные производные',duration:'5 мин',intro:'Сначала найдите первую частную производную, затем продифференцируйте её ещё раз.',formula:String.raw`f=m^3p^2,\quad f_m'=3m^2p^2,\quad f_{mm}''=6mp^2`,example:'При повторном дифференцировании по m переменная p остаётся постоянной.'},
+  {topic:'partial',difficulty:'hard',title:'Смешанные производные',duration:'6 мин',intro:'Дифференцируйте последовательно по двум переменным. Для непрерывных смешанных производных порядок не меняет результат.',formula:String.raw`f=m^2p^3,\quad f_{mp}''=6mp^2=f_{pm}''`,example:'Сначала по m получаем 2mp³, затем по p — 6mp².'}
 ];

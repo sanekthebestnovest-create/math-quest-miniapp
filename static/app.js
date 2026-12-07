@@ -4,9 +4,10 @@
   try { tg?.ready(); tg?.expand(); } catch (e) { console.debug(e); }
   const initData = tg?.initData || '';
   const state = {topic: 'derivative', difficulty: 'easy', task: null, profile: null, solutionReady: false,
-    dailyDate: '', solution: null, visibleSteps: 0, solutionTab: 'steps', lessonFilter: 'all'};
+    dailyDate: '', solution: null, visibleSteps: 0, solutionTab: 'steps', lessonFilter: 'all', course: null, rhtuFilter: 'limit', selectedSection: null, rhtuReturn: 'home'};
   const $ = id => document.getElementById(id);
-  const TOPIC_NAMES = {derivative: 'Производные', integral: 'Первообразные', definite: 'Определённые интегралы', limit: 'Пределы'};
+  const TOPIC_NAMES = {derivative: 'Производные', integral: 'Первообразные', definite: 'Определённые интегралы', limit: 'Пределы', partial: 'Частные производные'};
+  const COURSE_SECTIONS = [{"id": "lim_direct", "topic": "limit", "title": "Подстановка", "source": "2013 · гл. 1, §1", "difficulty": "easy", "variants": 12}, {"id": "lim_factor", "topic": "limit", "title": "Неопределённость 0/0: разложение", "source": "2013 · гл. 1, §1", "difficulty": "medium", "variants": 12}, {"id": "lim_radical", "topic": "limit", "title": "Иррациональность: сопряжённое", "source": "2013 · гл. 1, §1", "difficulty": "medium", "variants": 12}, {"id": "lim_infinity", "topic": "limit", "title": "∞/∞: старшие степени", "source": "2013 · гл. 1, §1", "difficulty": "medium", "variants": 12}, {"id": "lim_difference", "topic": "limit", "title": "∞−∞: разность корней", "source": "2013 · гл. 1, §1", "difficulty": "hard", "variants": 12}, {"id": "lim_unbounded", "topic": "limit", "title": "Бесконечный предел", "source": "2013 · гл. 1, §1", "difficulty": "medium", "variants": 12}, {"id": "lim_trig", "topic": "limit", "title": "Первый замечательный предел", "source": "2013 · гл. 1, §2", "difficulty": "medium", "variants": 12}, {"id": "lim_cos", "topic": "limit", "title": "Тригонометрические преобразования", "source": "2013 · гл. 1, §2", "difficulty": "hard", "variants": 12}, {"id": "lim_e", "topic": "limit", "title": "Второй замечательный предел", "source": "2013 · гл. 1, §2", "difficulty": "hard", "variants": 12}, {"id": "lim_hopital", "topic": "limit", "title": "Правило Лопиталя", "source": "2013 · гл. 1, §10", "difficulty": "hard", "variants": 12}, {"id": "der_sum", "topic": "derivative", "title": "Табличные производные и сумма", "source": "2013 · гл. 1, §4", "difficulty": "easy", "variants": 12}, {"id": "der_product", "topic": "derivative", "title": "Произведение функций", "source": "2013 · гл. 1, §4", "difficulty": "medium", "variants": 12}, {"id": "der_quotient", "topic": "derivative", "title": "Частное функций", "source": "2013 · гл. 1, §4", "difficulty": "hard", "variants": 12}, {"id": "der_chain", "topic": "derivative", "title": "Сложная функция", "source": "2013 · гл. 1, §5", "difficulty": "medium", "variants": 12}, {"id": "der_second", "topic": "derivative", "title": "Производная второго порядка", "source": "2013 · гл. 1, §9", "difficulty": "hard", "variants": 12}, {"id": "int_sum", "topic": "integral", "title": "Разложение на слагаемые", "source": "Дополнение · гл. 2, §1–2 (оглавление)", "difficulty": "easy", "variants": 12}, {"id": "int_substitution", "topic": "integral", "title": "Подстановка", "source": "Дополнение · гл. 2, §3 (оглавление)", "difficulty": "medium", "variants": 12}, {"id": "int_parts", "topic": "integral", "title": "Интегрирование по частям", "source": "Дополнение · гл. 2, §4 (оглавление)", "difficulty": "hard", "variants": 12}, {"id": "int_rational", "topic": "integral", "title": "Рациональные дроби", "source": "Дополнение · гл. 2, §5 (оглавление)", "difficulty": "hard", "variants": 12}, {"id": "int_trig", "topic": "integral", "title": "Тригонометрические выражения", "source": "Дополнение · гл. 2, §6 (оглавление)", "difficulty": "medium", "variants": 12}, {"id": "int_root", "topic": "integral", "title": "Иррациональные выражения", "source": "Дополнение · гл. 2, §7 (оглавление)", "difficulty": "medium", "variants": 12}, {"id": "int_definite", "topic": "definite", "title": "Определённый интеграл", "source": "Дополнение · гл. 2, §8 (оглавление)", "difficulty": "medium", "variants": 12}, {"id": "part_first", "topic": "partial", "title": "Частные производные первого порядка", "source": "2011 · гл. 1, §2, п. 1", "difficulty": "easy", "variants": 12}, {"id": "part_chain", "topic": "partial", "title": "Частные производные сложной функции", "source": "2011 · гл. 1, §2, п. 1, 3", "difficulty": "medium", "variants": 12}, {"id": "part_second", "topic": "partial", "title": "Частные производные второго порядка", "source": "2011 · гл. 1, §2, п. 6", "difficulty": "hard", "variants": 12}, {"id": "part_mixed", "topic": "partial", "title": "Смешанные частные производные", "source": "2011 · гл. 1, §2, п. 6", "difficulty": "hard", "variants": 12}];
   const el = document.createElement.bind(document);
   let toastTimeout;
 
@@ -41,13 +42,19 @@
     if (screen === 'profile') loadProfile();
     if (screen === 'top') loadTop();
     if (screen === 'theory') renderLessons();
+    if (screen === 'rhtu') renderCourse();
     if (screen === 'home') loadDailyStatus();
   }
 
+  let typesetting = Promise.resolve();
   function typeset(node) {
-    if (!window.MathJax?.typesetPromise) return;
-    window.MathJax.typesetClear?.([node]);
-    window.MathJax.typesetPromise([node]).catch(err => console.warn('MathJax:', err));
+    typesetting = typesetting.catch(()=>{}).then(async()=>{
+      if (!node.isConnected) return;
+      await window.MathJax?.startup?.promise;
+      if (!window.MathJax?.typesetPromise || !node.isConnected) return;
+      window.MathJax.typesetClear?.([node]);
+      await window.MathJax.typesetPromise([node]);
+    }).catch(err => console.warn('MathJax:', err));
   }
 
   function putLatex(id, latex) {
@@ -100,6 +107,7 @@
 
   function prepareTask(task) {
     state.task = task;
+    state.course = task.course || null;
     state.topic = task.topic;
     state.difficulty = task.difficulty;
     state.solutionReady = false;
@@ -107,6 +115,13 @@
     $('task-topic').textContent = TOPIC_NAMES[task.topic].toUpperCase();
     $('task-xp').textContent = '+' + (task.possible_xp + (task.daily ? 25 : 0)) + ' XP';
     $('daily-indicator').classList.toggle('hidden', !task.daily);
+    $('rhtu-task-label').classList.toggle('hidden', !state.course);
+    $('rhtu-task-label').textContent = state.course ? `РХТУ · ${state.course.title} · вариант ${state.course.variant}/${state.course.total} · ${state.course.source}` : '';
+    $('task-input-note').textContent = task.topic === 'partial' ? 'Введи выражение для указанной частной производной. Используй переменные из условия (m, p или x, y).'
+      : task.topic === 'limit' ? 'Ответом может быть число, дробь или ∞. Например: 3/2, e^2, −∞.'
+      : 'Записывай степени через ^, экспоненту как e^x. Для первообразной +C необязательно.';
+    $('answer-input').placeholder = task.topic === 'partial' ? 'Например: 2mp + p²' : task.topic === 'limit' ? 'Например: 3/2 или ∞' : 'Например: 4e^x или x²/2';
+    window.MathQuestMathInput?.setTopic(task.topic);
     putLatex('task-formula', task.question_latex);
     $('answer-input').value = '';
     window.MathQuestMathInput?.refresh();
@@ -122,13 +137,18 @@
     show('task');
   }
 
+  let loadingTask = false;
   async function newTask() {
+    if (loadingTask) return;
+    loadingTask = true;
+    const course = state.course;
     const btn = document.querySelector('.difficulty-list button[data-difficulty="' + state.difficulty + '"]');
     if (btn) btn.disabled = true;
     try {
-      prepareTask(await api('task', {topic: state.topic, difficulty: state.difficulty}));
-    } catch (e) { toast(e.message); }
-    finally { if (btn) btn.disabled = false; }
+      prepareTask(await api('task', {topic: state.topic, difficulty: state.difficulty, ...(course ? {course_section: course.section, variant: course.variant} : {})}));
+      return true;
+    } catch (e) { toast(e.message); return false; }
+    finally { loadingTask = false; if (btn) btn.disabled = false; }
   }
 
   async function loadDailyStatus() {
@@ -190,7 +210,7 @@
       const latex = el('div'); latex.className = 'lesson-math'; latex.textContent = '\\[' + lesson.formula + '\\]';
       const example = el('div'); example.className = 'lesson-example'; example.textContent = '💡 ' + lesson.example;
       const practice = el('button'); practice.type = 'button'; practice.textContent = 'Практиковаться по теме →';
-      practice.addEventListener('click', () => {state.topic = lesson.topic; state.difficulty = lesson.difficulty; newTask();});
+      practice.addEventListener('click', () => {state.course = null; state.topic = lesson.topic; state.difficulty = lesson.difficulty; newTask();});
       article.append(meta,h,intro,latex,example,practice);list.append(article);
       typeset(latex);
     });
@@ -251,8 +271,11 @@
       derivative:'Наклон касательной в точке равен значению производной. Перемещай точку по кривой.',
       integral:'Все первообразные отличаются только константой C. Измени C и сравни графики.',
       definite:'Изменяй верхнюю границу t: закрашенная область и интеграл от a до t будут меняться.',
-      limit:'Смотри, к какой высоте приближается график при подходе к точке слева и справа.'
+      limit:'Наблюдай, как ведёт себя график при приближении аргумента к предельной точке или к бесконечности.',
+      partial:'Зафиксируй одну переменную. Частная производная — наклон касательной к сечению графика по другой переменной.'
     })[state.task.topic];
+    if (state.task.graph?.curve_label === 'y′(x)') $('graph-intro-text').textContent = 'Для второй производной строим график первой производной: наклон касательной равен y″.';
+    $('next-btn').firstChild.textContent = state.course ? 'Следующий вариант ' : 'Следующая задача ';
     switchSolutionTab('steps');
     revealStep();
     if (state.task.daily) loadDailyStatus();
@@ -312,10 +335,12 @@
     return {x, y, name, type: 'scatter', mode: 'lines', connectgaps: false,
       line: {color, width: 3, dash}};
   }
-  function plot(traces) {
+  function plot(traces, xLabel = 'x', yLabel = 'y') {
     if (!window.Plotly) { $('plot-caption').textContent = 'Не загрузилась библиотека графиков. Обнови приложение.'; return; }
     // Новый Plotly срывает регистрацию кнопок только внутри своего div — остальной UI не затрагивается.
-    window.Plotly.react($('plot'), traces, JSON.parse(JSON.stringify(layoutBase)),
+    const layout = JSON.parse(JSON.stringify(layoutBase));
+    layout.xaxis.title = xLabel; layout.yaxis.title = yLabel;
+    window.Plotly.react($('plot'), traces, layout,
       {responsive: true, displayModeBar: false, scrollZoom: false});
   }
 
@@ -375,32 +400,54 @@
         const x0 = x[idx], y0 = y[idx], slope = g.dy[idx];
         if (number(y0) === null || number(slope) === null) return;
         const tx = [x0 - 1, x0 + 1], ty = tx.map(v => y0 + slope * (v - x0));
-        plot([curve(x, y, 'f(x)'), curve(tx, ty, 'Касательная', colors.orange),
+        plot([curve(x, y, g.curve_label || 'f(x)'), curve(tx, ty, 'Касательная', colors.orange),
           {x: [x0], y: [y0], mode: 'markers', type: 'scatter', name: 'Точка касания', marker: {size: 9, color: '#DF831B'}}]);
-        $('plot-caption').textContent = 'x = ' + round(x0) + ' · Наклон касательной f′(x) = ' + round(slope) + '.';
+        $('plot-caption').textContent = 'x = ' + round(x0) + ' · Наклон касательной ' + (g.slope_label || 'f′(x)') + ' = ' + round(slope) + '.';
       });
+    } else if (g.kind === 'partial') {
+      const controls = $('chart-controls');
+      function addSlider(label, max, value) {
+        const caption = el('label'); caption.textContent = label;
+        const range = el('input'); range.type='range'; range.min=0; range.max=max; range.step=1; range.value=value;
+        controls.append(caption,range); return range;
+      }
+      const fixed = addSlider('Фиксируем ' + g.fixed_var, g.fixed.length-1, Math.floor(g.fixed.length/2));
+      const moving = addSlider('Перемещаем ' + g.var, x.length-1, Math.floor(x.length/2));
+      function refreshSlice() {
+        const fi = Number(fixed.value), i = Number(moving.value), yy = g.slices[fi], slopes = g.slopes[fi];
+        const x0=x[i], y0=yy[i], slope=slopes[i];
+        const traces=[curve(x, yy, g.curve_label+' · сечение')];
+        if (number(y0)!==null && number(slope)!==null) {
+          const tx=[x0-.65,x0+.65];
+          traces.push(curve(tx, tx.map(v=>y0+slope*(v-x0)), 'Касательная', colors.orange), {x:[x0],y:[y0],type:'scatter',mode:'markers',name:'Точка касания',marker:{size:9,color:colors.orange}});
+        }
+        plot(traces,g.var,g.curve_label);
+        $('plot-caption').textContent = g.fixed_var+' = '+round(g.fixed[fi])+' (фиксировано) · '+g.var+' = '+round(x0)+' · наклон = '+(number(slope)===null?'вне диапазона графика':round(slope));
+      }
+      fixed.addEventListener('input',refreshSlice); moving.addEventListener('input',refreshSlice); refreshSlice();
     } else if (g.kind === 'limit') {
       if (g.at === 'inf') {
         control('Перемещай точку вправо, к бесконечности', 0, x.length - 1, 30, 1, idx => {
           const value = y[idx];
-          plot([curve(x, y, 'f(x)'), {x: [x[idx]], y: [value], type: 'scatter', mode: 'markers',
+          plot([curve(x, y, 'f(x)'), ...(Number.isFinite(g.limit) ? [curve([x[0],x[x.length-1]],[g.limit,g.limit],'Предел',colors.cyan,'dash')] : []), {x: [x[idx]], y: [value], type: 'scatter', mode: 'markers',
             name: 'x → ∞', marker: {color: colors.orange, size: 10}}]);
-          $('plot-caption').textContent = 'При x = ' + round(x[idx]) + ' функция приближается к своему пределу.';
+          $('plot-caption').textContent = 'При x = ' + round(x[idx]) + ' функция приближается к своему пределу.' + (Number.isFinite(g.limit) ? ' Значение предела ≈ '+round(g.limit)+'.' : '');
         });
       } else {
         control('Подвинь точки к пределу слева и справа', 0, 95, 55, 1, value => {
-          const distance = 0.02 + 2.6 * (1 - value / 100) ** 2;
+          const distance = g.approach?.[value] ?? (0.02 + 2.6 * (1 - value / 100) ** 2);
           const left = g.at - distance, right = g.at + distance;
-          const ly = interp(x, y, left), ry = interp(x, y, right);
+          const ly = g.left_values ? g.left_values[value] : interp(x, y, left), ry = g.right_values ? g.right_values[value] : interp(x, y, right);
           const markerX = [], markerY = [];
           if (ly !== null) { markerX.push(left); markerY.push(ly); }
           if (ry !== null) { markerX.push(right); markerY.push(ry); }
           plot([curve(x, y, 'f(x)'),
             ...(Number.isFinite(g.limit) ? [curve([x[0],x[x.length-1]],[g.limit,g.limit],'Предельное значение',colors.cyan,'dash')] : []),
+            ...(g.infinite_sign ? [curve([g.at,g.at],[0,g.infinite_sign*500],'Вертикальная асимптота',colors.purple,'dot')] : []),
             ...(Number.isFinite(g.limit) && !g.defined_at ? [{x:[g.at],y:[g.limit],type:'scatter',mode:'markers',name:'Выколотая точка',marker:{size:11,color:'#fff',line:{width:2,color:colors.purple}}}] : []),
             {x: markerX, y: markerY, type: 'scatter', mode: 'markers', name: 'С двух сторон',
              marker: {size: 10, color: colors.orange}}]);
-          $('plot-caption').textContent = 'x → ' + round(g.at) + ' слева и справа · расстояние ' + round(distance) + '. Высота стремится к ' + round(g.limit) + (g.defined_at ? '.' : '. Пустая точка означает: значение функции в самой точке не задано.');
+          $('plot-caption').textContent = 'x → ' + round(g.at) + ' слева и справа · расстояние ' + round(distance) + (g.infinite_sign ? '. Значения неограниченно растут к '+(g.infinite_sign>0?'+∞':'−∞')+'. Часть вне масштаба графика скрыта.' : '. Высота стремится к ' + round(g.limit) + (g.defined_at ? '.' : '. Пустая точка означает: значение функции в самой точке не задано.'));
         });
       }
     }
@@ -461,22 +508,64 @@
     }
   });
 
+  function renderCourse() {
+    const filters=$('rhtu-filters'), list=$('rhtu-sections'); filters.replaceChildren(); list.replaceChildren();
+    for (const topic of ['limit','derivative','integral','definite','partial']) {
+      const b=el('button'); b.type='button'; b.textContent=TOPIC_NAMES[topic]; b.classList.toggle('active',state.rhtuFilter===topic);
+      b.addEventListener('click',()=>{state.rhtuFilter=topic;renderCourse();}); filters.append(b);
+    }
+    for (const section of COURSE_SECTIONS.filter(s=>s.topic===state.rhtuFilter)) {
+      const b=el('button'); b.type='button'; b.className='rhtu-method';
+      const body=el('span'), title=el('strong'), source=el('small'), arrow=el('b');
+      title.textContent=section.title; source.textContent=section.source+' · '+section.variants+' вариантов'; arrow.textContent='→';
+      body.append(title,source); b.append(body,arrow); list.append(b);
+      b.addEventListener('click',()=>chooseMethod(section));
+    }
+  }
+  function chooseMethod(section) {
+    state.selectedSection=section;
+    $('rhtu-method-title').textContent=section.title;
+    $('rhtu-method-source').textContent=section.source+' · '+({easy:'10',medium:'20',hard:'30'})[section.difficulty]+' XP за ответ';
+    const select=$('rhtu-variant-number'); select.replaceChildren();
+    for(let i=1;i<=section.variants;i++){const opt=el('option');opt.value=String(i);opt.textContent='Вариант '+i;select.append(opt);}
+    show('rhtu-variant');
+  }
+  $('rhtu-open').addEventListener('click',()=>{state.rhtuReturn='home';state.rhtuFilter='limit';show('rhtu');});
+  $('rhtu-by-topic').addEventListener('click',()=>{state.rhtuReturn='difficulty';state.rhtuFilter=state.topic;show('rhtu');});
+  $('rhtu-back').addEventListener('click',()=>show(state.rhtuReturn));
+  $('rhtu-variant-back').addEventListener('click',()=>show('rhtu'));
+  $('rhtu-start').addEventListener('click',async()=>{
+    if (loadingTask || !state.selectedSection) return;
+    const s=state.selectedSection;
+    state.topic=s.topic;state.difficulty=s.difficulty;
+    state.course={section:s.id,variant:Number($('rhtu-variant-number').value),total:s.variants};
+    $('rhtu-start').disabled=true;
+    try{if(await newTask()) state.rhtuReturn='home';}finally{$('rhtu-start').disabled=false;}
+  });
   document.querySelectorAll('.topic').forEach(btn => btn.addEventListener('click', () => {
+    state.course = null;
     state.topic = btn.dataset.topic;
     $('difficulty-topic').textContent = TOPIC_NAMES[state.topic];
     show('difficulty');
   }));
   document.querySelectorAll('[data-difficulty]').forEach(btn => btn.addEventListener('click', () => {
-    state.difficulty = btn.dataset.difficulty; newTask();
+    state.course = null; state.difficulty = btn.dataset.difficulty; newTask();
   }));
   document.querySelectorAll('.bottom-nav button').forEach(btn => btn.addEventListener('click', () => show(btn.dataset.screen)));
   $('back-from-difficulty').addEventListener('click', () => show('home'));
-  $('back-from-task').addEventListener('click', () => show('home'));
+  $('back-from-task').addEventListener('click', () => {if(state.task?.course){state.rhtuFilter=state.task.topic;show('rhtu');}else show('home');});
   $('level-pill').addEventListener('click', () => show('profile'));
   $('check-btn').addEventListener('click', submit);
   $('hint-btn').addEventListener('click', hint);
   $('skip-btn').addEventListener('click', skip);
-  $('next-btn').addEventListener('click', newTask);
+  $('next-btn').addEventListener('click', async () => {
+    if (loadingTask) return;
+    if (!state.task) return;
+    const previous = state.task.course || null;
+    state.topic=state.task.topic; state.difficulty=state.task.difficulty; state.course=previous;
+    if (previous) state.course = {...previous, variant: previous.variant % previous.total + 1};
+    if (!await newTask()) state.course = previous;
+  });
   $('daily-open').addEventListener('click', openDaily);
   $('lessons-open').addEventListener('click', () => show('theory'));
   $('reveal-step').addEventListener('click', revealStep);

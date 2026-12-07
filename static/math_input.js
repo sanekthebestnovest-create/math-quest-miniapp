@@ -15,21 +15,22 @@
     ['√', 'sqrt()'], ['a/b', '@fraction'], ['( )', '()'], ['π', 'pi'],
     ['sin', 'sin()'], ['cos', 'cos()'], ['ln', 'ln()'], ['C', '+C'],
     ['+', '+'], ['−', '-'], ['×', '*'], ['÷', '/'],
-    ['←', '@left'], ['→', '@right'], ['⌫', '@backspace'], ['Очистить', '@clear']
+    ['m', 'm'], ['p', 'p'], ['y', 'y'], ['∞', '∞'],
+    ['arctan', 'atan()'], ['tg', 'tan()'], ['←', '@left'], ['→', '@right'], ['⌫', '@backspace'], ['Очистить', '@clear']
   ];
-  const funcs = new Set(['sin','cos','tan','tg','sqrt','exp','ln','log','abs']);
-  const names = new Set(['x','e','E','pi','C']);
-  const latexNames = {x:'x',e:'e',E:'e',C:'C',pi:'\\pi'};
+  const funcs = new Set(['sin','cos','tan','tg','sqrt','exp','ln','log','abs','Abs','atan','arctan','arctg','asin','arcsin','acos','arccos','cot','ctg']);
+  const names = new Set(['x','y','m','p','e','E','pi','C']);
+  const latexNames = {x:'x',y:'y',m:'m',p:'p',e:'e',E:'e',C:'C',pi:'\\pi'};
   const opInfo = {'+':1,'-':1,'*':2,'/':2,'^':4};
   let debounce;
   const maxLength = Number(input.maxLength) || 120;
 
   function scan(text) {
-    const str = text.replace(/[−–—]/g,'-').replace(/[×·⋅]/g,'*').replace(/÷/g,'/')
-      .replace(/π/g,'pi').replace(/√(?=\s*\()/g,'sqrt')
+    const str = text.replace(/[хурме]/g,c=>({х:'x',у:'y',р:'p',м:'m',е:'e'})[c]).replace(/[−–—]/g,'-').replace(/[×·⋅]/g,'*').replace(/÷/g,'/')
+      .replace(/π/g,'pi').replace(/√(?=\s*\()/g,'sqrt').replace(/√\s*([xymp]|\d+(?:[.,]\d+)?)/g,'sqrt($1)')
       .replace(/²/g,'^2').replace(/³/g,'^3').replace(/ˣ/g,'^x')
-      .replace(/¹/g,'^1').replace(/⁰/g,'^0').replace(/,/g,'.');
-    const re = /\d+(?:\.\d+)?|sqrt|sin|cos|tan|tg|exp|log|ln|abs|pi|[xCeE]|[()+*/^-]/y;
+      .replace(/¹/g,'^1').replace(/⁰/g,'^0').replace(/,/g,'.').replace(/\*\*/g,'^');
+    const re = /\d+(?:\.\d+)?|arctan|arctg|arcsin|arccos|atan|asin|acos|sqrt|sin|cos|tan|tg|cot|ctg|exp|log|ln|abs|Abs|pi|[xympCeE]|[()+*/^-]/y;
     const out = [];
     for (let i=0; i<str.length;) {
       if (/\s/.test(str[i])) {i++; continue;}
@@ -50,6 +51,8 @@
   }
 
   function toLatex(text) {
+    const inf=text.trim().replace(/−/g,'-').replace(/\s/g,'');
+    if (/^[+-]?(∞|inf|oo)$/.test(inf)) return (inf[0]==='-'?'-':'')+'\\infty';
     const t=scan(text);
     if (t.length===0) return null;
     if (t.length>75) throw new Error('Слишком длинный ответ');
@@ -76,7 +79,7 @@
         const arg=expr(0,depth+1);
         if (t[i++]!==')') throw new Error('Закрой скобку функции');
         if (token==='sqrt') return item('\\sqrt{'+arg.latex+'}');
-        const func=token==='tg'?'tan':token==='abs'?'abs':token;
+        const func=({tg:'tan',ctg:'cot',Abs:'abs',atan:'arctan',arctg:'arctan',asin:'arcsin',acos:'arccos'})[token] || token;
         if (func==='abs') return item('\\left|'+arg.latex+'\\right|');
         if (func==='exp') return item('e^{'+arg.latex+'}');
         return item('\\'+(func==='log'?'ln':func)+'\\left('+arg.latex+'\\right)');
@@ -183,6 +186,13 @@
     toggle.textContent=hidden?'Показать кнопки':'Скрыть кнопки';
     toggle.setAttribute('aria-expanded',String(!hidden));
   });
-  window.MathQuestMathInput={refresh,toLatex};
+  function setTopic(topic) {
+    keys.querySelectorAll('button').forEach(b => {
+      const k=b.dataset.key;
+      b.classList.toggle('hidden', (['m','p','y'].includes(k) && topic!=='partial') || (k==='∞' && topic!=='limit') || (k==='atan()' && topic!=='integral' && topic!=='derivative'));
+    });
+  }
+  window.MathQuestMathInput={refresh,toLatex,setTopic};
+  setTopic('derivative');
   refresh();
 })();

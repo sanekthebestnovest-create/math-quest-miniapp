@@ -7,14 +7,14 @@
   <meta name="description" content="Math Quest РХТУ — интерактивный математический тренажёр с пошаговыми решениями и графиками.">
   <title>Math Quest | РХТУ</title>
   <link rel="icon" href="/static/logo.webp" type="image/webp">
-  <link rel="stylesheet" href="/static/style.css?v=31">
+  <link rel="stylesheet" href="/static/style.css?v=40">
   <script src="https://telegram.org/js/telegram-web-app.js?65"></script>
   <script src="/static/plotly.min.js" defer></script>
   <script>window.MathJax={tex:{inlineMath:[['$','$']],displayMath:[['\\[','\\]']]},options:{skipHtmlTags:['script','noscript','style','textarea','pre','code']}};</script>
   <script src="/static/mathjax-tex-svg.js" defer></script>
-  <script src="/static/lessons.js" defer></script>
-  <script src="/static/app.js?v=31" defer></script>
-  <script src="/static/math_input.js?v=3" defer></script>
+  <script src="/static/lessons.js?v=40" defer></script>
+  <script src="/static/app.js?v=40" defer></script>
+  <script src="/static/math_input.js?v=40" defer></script>
 </head>
 <body>
 <div class="page-frame">
@@ -43,15 +43,17 @@
         <div class="stat"><span class="stat-caption">ОПЫТ</span><strong id="home-xp">0 XP</strong><div class="progress"><div id="home-progress"></div></div></div>
         <div class="stat"><span class="stat-caption">СЕРИЯ</span><strong id="home-streak">🔥 0</strong><small>правильных подряд</small></div>
       </div>
-      <div class="section-heading"><h2>Выбирай тему</h2><span>4 направления</span></div>
+      <button type="button" id="rhtu-open" class="rhtu-banner"><span class="rhtu-emblem">РХТУ</span><span><small>ПОДГОТОВКА ПО МЕТОДИЧКАМ</small><strong>Тренажёр РХТУ</strong><span>26 разделов · 312 авторских вариантов</span></span><b>→</b></button>
+      <div class="section-heading"><h2>Выбирай тему</h2><span>5 направлений</span></div>
       <div class="topic-grid">
         <button class="topic" data-topic="derivative"><span class="topic-symbol violet">f′</span><strong>Производные</strong><small>Касательные к кривым</small><span class="topic-arrow">↗</span></button>
         <button class="topic" data-topic="integral"><span class="topic-symbol blue">∫</span><strong>Первообразные</strong><small>Семейства функций</small><span class="topic-arrow">↗</span></button>
         <button class="topic" data-topic="definite"><span class="topic-symbol cyan">∫ₐᵇ</span><strong>Площади</strong><small>Определённый интеграл</small><span class="topic-arrow">↗</span></button>
         <button class="topic" data-topic="limit"><span class="topic-symbol gold">∞</span><strong>Пределы</strong><small>Приближение к точке</small><span class="topic-arrow">↗</span></button>
+        <button class="topic partial-topic" data-topic="partial"><span class="topic-symbol violet">∂f</span><strong>Частные производные</strong><small>Функции нескольких переменных</small><span class="topic-arrow">↗</span></button>
       </div>
       <button type="button" id="lessons-open" class="theory-promo">
-        <span class="theory-icon">📖</span><span><strong>Не знаешь, с чего начать?</strong><small>12 коротких уроков с формулами и примерами</small></span><span class="theory-arrow">→</span>
+        <span class="theory-icon">📖</span><span><strong>Не знаешь, с чего начать?</strong><small>16 коротких уроков с формулами и примерами</small></span><span class="theory-arrow">→</span>
       </button>
       <button type="button" class="feedback-link" data-open-review><span aria-hidden="true">✎</span><span><strong>Оставить отзыв</strong><small>Помоги сделать Math Quest лучше</small></span><span aria-hidden="true">→</span></button>
       <p class="quiet-note">Проект для тренировки математического анализа. Неофициальное студенческое приложение, не сервис университета.</p>
@@ -67,16 +69,31 @@
         <button data-difficulty="medium"><span class="diff-emoji">🟡</span><span><strong>Средне</strong><small>Формулы и правила</small></span><b>+20 XP →</b></button>
         <button data-difficulty="hard"><span class="diff-emoji">🔴</span><span><strong>Сложно</strong><small>Продвинутые задания</small></span><b>+30 XP →</b></button>
       </div>
+      <button type="button" class="rhtu-link" id="rhtu-by-topic"><strong>🎓 РХТУ — по методам и вариантам</strong><small>Выбери конкретный тип задачи из программы</small><b>→</b></button>
     </section>
-
+    <section id="screen-rhtu" class="screen">
+      <button class="back-link" id="rhtu-back" type="button">← Назад</button>
+      <div class="section-kicker">УЧЕБНАЯ ПРОГРАММА · РХТУ</div><h1>Тренажёр РХТУ</h1>
+      <p class="muted">Выбери тему и метод, затем один из 12 вариантов. Все задачи с авторским пошаговым решением.</p>
+      <div class="rhtu-filters" id="rhtu-filters" aria-label="Тема РХТУ"></div>
+      <div id="rhtu-sections" class="rhtu-sections"></div>
+      <p class="quiet-note">Пределы и производные: пособие РХТУ 2013, глава 1. Частные производные: пособие 2011, глава 1 §2. Интегралы: авторское дополнение по оглавлению главы 2. Неофициальный тренажёр, не копия задачника.</p>
+    </section>
+    <section id="screen-rhtu-variant" class="screen">
+      <button class="back-link" id="rhtu-variant-back" type="button">← К методам</button>
+      <div class="section-kicker">ТРЕНАЖЁР РХТУ</div><h1 id="rhtu-method-title">Выбор варианта</h1>
+      <p id="rhtu-method-source" class="muted"></p>
+      <div class="rhtu-variant-card"><label for="rhtu-variant-number">Номер авторского варианта</label><select id="rhtu-variant-number"></select><p class="muted">После решения можно перейти к следующему варианту.</p><button type="button" class="primary-btn" id="rhtu-start">Начать решение <span>→</span></button></div>
+    </section>
     <section id="screen-task" class="screen">
       <button class="back-link" type="button" id="back-from-task">← Сменить тему</button>
       <div class="task-heading"><span id="task-topic" class="section-kicker">ЗАДАНИЕ</span><span id="task-xp" class="xp-tag">+10 XP</span></div>
+      <div id="rhtu-task-label" class="rhtu-task-label hidden"></div>
       <div id="daily-indicator" class="daily-indicator hidden">⚡ Ежедневное задание · +25 XP за верный ответ</div>
       <div class="task-card">
         <div class="eyebrow">РЕШИ ЗАДАНИЕ</div>
         <div class="formula" id="task-formula">\[\int x^2\,dx\]</div>
-        <p class="muted compact">Записывай степени через ^, например: x^2. Экспоненту можно вводить как e^x или exp(x). Для первообразной +C необязательно.</p>
+        <p class="muted compact" id="task-input-note">Записывай степени через ^, например: x^2. Экспоненту можно вводить как e^x или exp(x). Для первообразной +C необязательно.</p>
       </div>
       <div id="answer-area" class="answer-area">
         <div class="answer-head"><label for="answer-input">Твой ответ</label><small>Пиши как в тетради — без специальных команд</small></div>
