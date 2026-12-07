@@ -490,7 +490,8 @@ def check(payload: Submission):
         expected = parse_answer(row['expected'])
         if row['topic'] != 'integral' and user_expr.has(sp.Symbol('C', real=True)):
             raise HTTPException(400, 'Константа C допустима только в неопределённом интеграле.')
-        correct = is_correct(row['topic'], expected, user_expr)
+        graph = json.loads(row['graph']) if isinstance(row['graph'], str) else row['graph']
+        correct = is_correct(row['topic'], expected, user_expr, domain_positive=bool(graph.get('domain_positive')))
         con.execute('BEGIN IMMEDIATE')
         row = owned_task(con, payload.task_id, user_id)
         if row['completed']:

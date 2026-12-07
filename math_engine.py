@@ -316,15 +316,19 @@ def make_task(topic: str, difficulty: str) -> GeneratedTask:
     raise ValueError('Неизвестная тема')
 
 
-def is_correct(topic: str, expected: sp.Expr, submitted: sp.Expr) -> bool:
+def is_correct(topic: str, expected: sp.Expr, submitted: sp.Expr, *, domain_positive=False) -> bool:
     try:
         if expected in (sp.oo, -sp.oo) or submitted in (sp.oo, -sp.oo):
-            return topic == 'limit' and expected == submitted
+            return topic in ('limit', 'definite') and expected == submitted
         if topic != 'partial' and submitted.free_symbols - {X, SAFE_NAMES['C']}:
             return False
         if topic == 'integral':
             # Проверяем производную, поэтому любая постоянная допустима.
-            return sp.simplify(sp.diff(submitted - expected, X)) == 0
+            difference = submitted - expected
+            if domain_positive:
+                positive = sp.Dummy('positive_x', positive=True)
+                return sp.simplify(sp.diff(difference.subs(X, positive), positive)) == 0
+            return sp.simplify(sp.diff(difference, X)) == 0
         return sp.simplify(submitted - expected) == 0
     except (TypeError, ValueError, RecursionError, ZeroDivisionError):
         return False

@@ -1,12 +1,13 @@
 """Авторские варианты по темам пособий РХТУ (2013, гл.1; 2011, гл.1 §2).
-Не является электронной копией задачника. Интегралы одной переменной —
-авторские задания по оглавлению отсутствующей главы 2.
+Не является электронной копией задачника. Интегралы — авторские задания
+по теоретическому пособию РХТУ 2012, глава 2.
 """
 from __future__ import annotations
 import math
 import random
 import sympy as s
 from math_engine import X, GeneratedTask, _graph, _grid, _values
+from rhtu_integrals import EXTRA_SECTIONS, make_extra
 
 VARIANTS = 12
 VERIFY = False
@@ -27,18 +28,20 @@ SECTIONS = {
  'der_quotient': ('derivative','Частное функций','2013 · гл. 1, §4','hard','Применяй (u/v)′=(u′v−uv′)/v².'),
  'der_chain': ('derivative','Сложная функция','2013 · гл. 1, §5','medium','Найди производную внешней и умножь на производную внутренней.'),
  'der_second': ('derivative','Производная второго порядка','2013 · гл. 1, §9','hard','Сначала найди y′, затем (y′)′.'),
- 'int_sum': ('integral','Разложение на слагаемые','Дополнение · гл. 2, §1–2 (оглавление)','easy','Интегрируй каждое слагаемое отдельно.'),
- 'int_substitution': ('integral','Подстановка','Дополнение · гл. 2, §3 (оглавление)','medium','Выбери внутреннее выражение t; найди dt.'),
- 'int_parts': ('integral','Интегрирование по частям','Дополнение · гл. 2, §4 (оглавление)','hard','Выбери u=x, остальную часть — dv.'),
- 'int_rational': ('integral','Рациональные дроби','Дополнение · гл. 2, §5 (оглавление)','hard','Раздели числитель на части; вспомни интеграл 1/(1+x²).'),
- 'int_trig': ('integral','Тригонометрические выражения','Дополнение · гл. 2, §6 (оглавление)','medium','Понизь степень синуса формулой sin²t=(1−cos 2t)/2.'),
- 'int_root': ('integral','Иррациональные выражения','Дополнение · гл. 2, §7 (оглавление)','medium','Подставь t=x²+a и используй dt=2x dx.'),
- 'int_definite': ('definite','Определённый интеграл','Дополнение · гл. 2, §8 (оглавление)','medium','Найди первообразную, затем F(b)−F(a).'),
+ 'int_sum': ('integral','Разложение на слагаемые','2012 · гл. 2, §1, §2 п. 1','easy','Интегрируй каждое слагаемое отдельно.'),
+ 'int_substitution': ('integral','Подстановка','2012 · гл. 2, §2, п. 2','medium','Выбери внутреннее выражение t; найди dt.'),
+ 'int_parts': ('integral','Интегрирование по частям','2012 · гл. 2, §2, п. 3','hard','Выбери u=x, остальную часть — dv.'),
+ 'int_rational': ('integral','Рациональные дроби','2012 · гл. 2, §2, п. 4','hard','Раздели числитель на части; вспомни интеграл 1/(1+x²).'),
+ 'int_trig': ('integral','Тригонометрические выражения','2012 · гл. 2, §2, п. 5','medium','Понизь степень синуса формулой sin²t=(1−cos 2t)/2.'),
+ 'int_root': ('integral','Иррациональные выражения','2012 · гл. 2, §2, п. 6','medium','Подставь t=x²+a и используй dt=2x dx.'),
+ 'int_definite': ('definite','Определённый интеграл','2012 · гл. 2, §3, п. 3','medium','Найди первообразную, затем F(b)−F(a).'),
  'part_first': ('partial','Частные производные первого порядка','2011 · гл. 1, §2, п. 1','easy','Вторая переменная считается постоянной.'),
  'part_chain': ('partial','Частные производные сложной функции','2011 · гл. 1, §2, п. 1, 3','medium','Используй правило цепочки, фиксируя другую переменную.'),
  'part_second': ('partial','Частные производные второго порядка','2011 · гл. 1, §2, п. 6','hard','Дифференцируй дважды по указанной переменной.'),
  'part_mixed': ('partial','Смешанные частные производные','2011 · гл. 1, §2, п. 6','hard','Сначала дифференцируй по первой указанной переменной, потом по второй.'),
 }
+
+SECTIONS.update(EXTRA_SECTIONS)
 
 def catalog():
     return [{'id':k,'topic':v[0],'title':v[1],'source':v[2],'difficulty':v[3],'variants':VARIANTS} for k,v in SECTIONS.items()]
@@ -96,7 +99,7 @@ def integral_task(key,expr,F,steps,lo=None,hi=None):
         ans=F; q=inttex(expr); graph=_graph('integral',expr,F); answer=L(F)+'+C'; final=step('Ответ',q+'='+answer,'C — произвольная постоянная.')
     else:
         ans=s.simplify(F.subs(X,hi)-F.subs(X,lo)); q=rf'\int_{{{L(lo)}}}^{{{L(hi)}}}\!\left({L(expr)}\right)\,dx'; graph=_graph('definite',expr,F,lo,hi); answer=L(ans); final=step('Ответ',q+'='+answer,'Это ориентированная площадь; ниже оси OX вклад отрицательный.')
-    return GeneratedTask(topic,diff,q,ans,hint,'Решение: '+title+'. Авторское дополнение по тематике оглавления.',graph,answer,steps+[final])
+    return GeneratedTask(topic,diff,q,ans,hint,'Решение: '+title+'. '+source+'. Авторский вариант.',graph,answer,steps+[final])
 
 def partial_graph(expr, variables, order, chosen):
     # A family of slices; for second derivatives draw the first derivative surface's slice.
@@ -144,6 +147,7 @@ def make_course_task(key, idx=None):
     if key not in SECTIONS: raise ValueError('Неизвестный раздел РХТУ.')
     if idx is None: idx=random.randrange(VARIANTS)
     if type(idx) is not int or not 0<=idx<VARIANTS: raise ValueError('Неизвестный номер варианта.')
+    if key in EXTRA_SECTIONS: return make_extra(key,idx,verify=VERIFY)
     a=s.Integer(idx+2); b=s.Integer(2+idx%4); x=X; Z=s.Integer(0)
     if key.startswith('part_'): return partial_task(key,idx)
     if key=='lim_direct':
