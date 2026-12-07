@@ -7,13 +7,13 @@
   <meta name="description" content="Math Quest РХТУ — интерактивный математический тренажёр с пошаговыми решениями и графиками.">
   <title>Math Quest | РХТУ</title>
   <link rel="icon" href="/static/logo.webp" type="image/webp">
-  <link rel="stylesheet" href="/static/style.css?v=41">
+  <link rel="stylesheet" href="/static/style.css?v=42">
   <script src="https://telegram.org/js/telegram-web-app.js?65"></script>
   <script src="/static/plotly.min.js" defer></script>
   <script>window.MathJax={tex:{inlineMath:[['$','$']],displayMath:[['\\[','\\]']]},options:{skipHtmlTags:['script','noscript','style','textarea','pre','code']}};</script>
   <script src="/static/mathjax-tex-svg.js" defer></script>
-  <script src="/static/lessons.js?v=41" defer></script>
-  <script src="/static/app.js?v=41" defer></script>
+  <script src="/static/lessons.js?v=42" defer></script>
+  <script src="/static/app.js?v=42" defer></script>
   <script src="/static/math_input.js?v=41" defer></script>
 </head>
 <body>
@@ -53,7 +53,7 @@
         <button class="topic partial-topic" data-topic="partial"><span class="topic-symbol violet">∂f</span><strong>Частные производные</strong><small>Функции нескольких переменных</small><span class="topic-arrow">↗</span></button>
       </div>
       <button type="button" id="lessons-open" class="theory-promo">
-        <span class="theory-icon">📖</span><span><strong>Не знаешь, с чего начать?</strong><small>22 коротких урока с формулами и примерами</small></span><span class="theory-arrow">→</span>
+        <span class="theory-icon">📖</span><span><strong>Не знаешь, с чего начать?</strong><small>35 уроков, таблицы формул и разборы</small></span><span class="theory-arrow">→</span>
       </button>
       <button type="button" class="feedback-link" data-open-review><span aria-hidden="true">✎</span><span><strong>Оставить отзыв</strong><small>Помоги сделать Math Quest лучше</small></span><span aria-hidden="true">→</span></button>
       <p class="quiet-note">Проект для тренировки математического анализа. Неофициальное студенческое приложение, не сервис университета.</p>
@@ -144,9 +144,15 @@
     </section>
 
     <section id="screen-theory" class="screen">
-      <span class="section-kicker">БИБЛИОТЕКА РХТУ</span><h1>Учись понимать</h1>
-      <p class="muted">Короткие уроки с правилами, примерами и кнопкой для практики. Начни с темы, которая нужна тебе сегодня.</p>
-      <div id="lesson-filters" class="lesson-filters" aria-label="Фильтр тем"></div>
+      <div id="theory-overview">
+        <span class="section-kicker">УЧЕБНИК · ПО ПОСОБИЯМ РХТУ</span><h1>Теория и справочник</h1>
+        <p class="muted">Изучай правила, условия применения и разобранные примеры. Закрепляй каждый метод в тренажёре РХТУ.</p>
+        <div id="theory-quick" class="theory-quick" aria-label="Таблицы формул"></div>
+        <label class="theory-search-label" for="theory-search">Найти урок</label>
+        <input type="search" id="theory-search" class="theory-search" placeholder="Например: Лопиталя, подстановка" autocomplete="off">
+        <div id="lesson-filters" class="lesson-filters" aria-label="Фильтр тем"></div>
+        <p id="theory-count" class="muted theory-count" aria-live="polite"></p>
+      </div>
       <div id="lesson-list" class="lesson-list"></div>
     </section>
 

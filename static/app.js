@@ -194,31 +194,95 @@
     });
   }
 
-  function renderLessons() {
-    const filters = $('lesson-filters'); filters.replaceChildren();
-    const options = [['all','Все темы'], ...Object.entries(TOPIC_NAMES)];
-    options.forEach(([key, name]) => {
-      const btn = el('button'); btn.textContent = name; btn.className = state.lessonFilter === key ? 'active' : '';
-      btn.addEventListener('click', () => {state.lessonFilter = key; renderLessons();});
-      filters.append(btn);
+  const theoryLessons = window.MATH_QUEST_LESSONS || [];
+  let openLesson = null;
+  let theorySearch = '';
+  let theoryScroll = 0;
+  function theoryText(tag, text, cls) {
+    const n=el(tag); n.textContent=text; if(cls)n.className=cls; return n;
+  }
+  function theoryMath(tex) {
+    const n=el('div'); n.className='theory-equation'; n.textContent='\\['+tex+'\\]'; return n;
+  }
+  function theoryButton(label,cls,click) {
+    const b=theoryText('button',label,cls); b.type='button'; b.addEventListener('click',click); return b;
+  }
+  function theoryBack() { openLesson=null; renderLessons(); requestAnimationFrame(()=>window.scrollTo({top:theoryScroll,behavior:'instant'})); }
+  function showLesson(lesson) { theoryScroll=window.scrollY; openLesson=lesson.id; renderLessons(); window.scrollTo({top:0,behavior:'instant'}); }
+  function theoryBlock(title,blocks,numbered=false) {
+    const section=el('section'); section.className='theory-block'; section.append(theoryText('h3',title));
+    blocks.forEach((block,i)=>{
+      const part=el('div'); part.className='theory-part';
+      if(numbered)part.append(theoryText('span','Шаг '+(i+1),'theory-step-label'));
+      part.append(theoryText('p',block.text)); if(block.math)part.append(theoryMath(block.math)); section.append(part);
+    }); return section;
+  }
+  function renderTheoryTable(lesson) {
+    const section=el('section');section.className='theory-block';section.append(theoryText('h3','Справочная таблица'));
+    const names=lesson.topic==='derivative'?['Функция','Производная']:lesson.topic==='integral'?['Подынтегральная функция','Первообразная']:['Выражение','Эквивалент при t → 0'];
+    const table=el('table'); table.className='theory-table';const head=el('thead'),tr=el('tr');
+    names.forEach(name=>{const th=theoryText('th',name);th.scope='col';tr.append(th);});head.append(tr);table.append(head);
+    const body=el('tbody');
+    lesson.table.forEach(([a,b,note])=>{
+      const tr=el('tr'); [a,b].forEach(tex=>{const td=el('td');td.append(theoryMath(tex));tr.append(td);});body.append(tr);
+      if(note){const row=el('tr');row.className='theory-table-note';const td=theoryText('td',note);td.colSpan=2;row.append(td);body.append(row);}
+    });table.append(body);const wrap=el('div');wrap.className='theory-table-wrap';wrap.append(table);section.append(wrap);return section;
+  }
+  function renderLessonDetail(lesson) {
+    const target=$('lesson-list'); target.replaceChildren();
+    const article=el('article');article.className='theory-detail';
+    article.append(theoryButton('← К оглавлению','back-link',theoryBack));
+    const head=el('header');head.className='theory-detail-head';
+    head.append(theoryText('div',TOPIC_NAMES[lesson.topic].toUpperCase(),'section-kicker'),theoryText('h2',lesson.title),theoryText('p',lesson.intro)); article.append(head);
+    article.append(theoryBlock('Определения и формулы',lesson.rules));
+    if(lesson.table.length)article.append(renderTheoryTable(lesson));
+    article.append(theoryBlock('Пример с решением',lesson.steps,true));
+    const warn=el('aside');warn.className='theory-warning';warn.append(theoryText('strong','На что обратить внимание'),theoryText('p',lesson.warning));article.append(warn);
+    const source=el('div');source.className='theory-source';source.append(theoryText('strong','Основа урока'),theoryText('p',lesson.source+'. Объяснения и примеры — авторские.'));article.append(source);
+    const practice=el('section');practice.className='theory-block theory-practice';practice.append(theoryText('h3','Закрепить на практике'));
+    const sections=lesson.practice.map(id=>COURSE_SECTIONS.find(s=>s.id===id)).filter(Boolean);
+    sections.forEach(section=>practice.append(theoryButton(section.title+' · '+section.variants+' вариантов →','theory-practice-btn',()=>{state.rhtuReturn='theory';state.rhtuFilter=section.topic;chooseMethod(section);}))); 
+    if(!sections.length)practice.append(theoryText('p','Это дополнительный материал. Отдельных заданий на эту тему пока нет.','muted'));
+    const related=theoryLessons.filter(x=>x.topic===lesson.topic); const idx=related.findIndex(x=>x.id===lesson.id);
+    if(related[idx+1])practice.append(theoryButton('Следующий урок →','theory-next',()=>showLesson(related[idx+1])));
+    article.append(practice);target.append(article);typeset(article);
+  }
+  function renderTheoryList() {
+    const list=$('lesson-list');list.replaceChildren();
+    const query=theorySearch.trim().toLocaleLowerCase('ru').replace(/ё/g,'е');
+    const matches=theoryLessons.filter(item=>{
+      const hay=[item.title,item.intro,item.tags,item.source,TOPIC_NAMES[item.topic],...item.rules.map(r=>r.text),...item.table.flat()].join(' ').toLocaleLowerCase('ru').replace(/ё/g,'е');
+      return (state.lessonFilter==='all'||item.topic===state.lessonFilter)&&query.split(/\s+/).every(q=>hay.includes(q));
     });
-    const list = $('lesson-list'); list.replaceChildren();
-    const lessons = (window.MATH_QUEST_LESSONS || []).filter(item => state.lessonFilter === 'all' || item.topic === state.lessonFilter);
-    lessons.forEach((lesson, index) => {
-      const article = el('article'); article.className = 'lesson-card';
-      const meta = el('div'); meta.className = 'lesson-head';
-      const topic = el('span'); topic.textContent = TOPIC_NAMES[lesson.topic].toUpperCase();
-      const time = el('span'); time.textContent = '◷ ' + lesson.duration; meta.append(topic, time);
-      const h = el('h3'); h.textContent = lesson.title;
-      const intro = el('p'); intro.textContent = lesson.intro;
-      const latex = el('div'); latex.className = 'lesson-math'; latex.textContent = '\\[' + lesson.formula + '\\]';
-      const example = el('div'); example.className = 'lesson-example'; example.textContent = '💡 ' + lesson.example;
-      const practice = el('button'); practice.type = 'button'; practice.textContent = 'Практиковаться по теме →';
-      practice.addEventListener('click', () => {const section=COURSE_SECTIONS.find(s=>s.id===lesson.courseSection); if(section){state.rhtuReturn='theory';state.rhtuFilter=section.topic;chooseMethod(section);return;} state.course = null; state.topic = lesson.topic; state.difficulty = lesson.difficulty; newTask();});
-      article.append(meta,h,intro,latex,example,practice);list.append(article);
-      typeset(latex);
+    $('theory-count').textContent=`Найдено: ${matches.length} из ${theoryLessons.length} уроков`;
+    if(!matches.length){list.append(theoryText('p','Ничего не найдено. Попробуй другое слово или выбери «Все темы».','muted'));return;}
+    const order=['limit','derivative','integral','definite','partial'];
+    order.forEach(topic=>{
+      const group=matches.filter(x=>x.topic===topic);if(!group.length)return;
+      const section=el('section');section.className='theory-chapter';section.append(theoryText('h3',TOPIC_NAMES[topic]+' · '+group.length));
+      group.forEach(lesson=>{
+        const btn=el('button');btn.type='button';btn.className='theory-lesson-link';
+        const body=el('span');body.append(theoryText('strong',lesson.title),theoryText('small',lesson.table.length?'Справочник · '+lesson.table.length+' формул':'Теория · пример с решением'));
+        btn.append(body,theoryText('span','→','theory-arrow-small'));btn.addEventListener('click',()=>showLesson(lesson));section.append(btn);
+      });list.append(section);
     });
   }
+  function renderLessons() {
+    const detail=theoryLessons.find(x=>x.id===openLesson);
+    $('theory-overview').classList.toggle('hidden',Boolean(detail));
+    if(detail){renderLessonDetail(detail);return;}
+    const filters=$('lesson-filters');filters.replaceChildren();
+    const options=[['all','Все темы'],...Object.entries(TOPIC_NAMES)];
+    options.forEach(([key,name])=>{
+      const btn=theoryButton(name,state.lessonFilter===key?'active':'',()=>{state.lessonFilter=key;renderLessons();});
+      btn.setAttribute('aria-pressed',String(state.lessonFilter===key));filters.append(btn);
+    });
+    $('theory-search').value=theorySearch;
+    const refs=$('theory-quick');refs.replaceChildren();
+    ['derivative','integral','limit'].map(topic=>theoryLessons.find(x=>x.topic===topic&&x.table.length)).filter(Boolean).forEach(lesson=>refs.append(theoryButton(lesson.topic==='derivative'?'Таблица производных':lesson.topic==='integral'?'Таблица интегралов':'Эквивалентные бесконечно малые','theory-quick-btn',()=>showLesson(lesson))));
+    renderTheoryList();
+  }
+  $('theory-search').addEventListener('input',e=>{theorySearch=e.target.value;renderTheoryList();});
 
   async function hint() {
     if (!state.task || state.solutionReady) return;
@@ -565,7 +629,7 @@
   $('rhtu-open').addEventListener('click',()=>{state.rhtuReturn='home';state.rhtuFilter='limit';show('rhtu');});
   $('rhtu-by-topic').addEventListener('click',()=>{state.rhtuReturn='difficulty';state.rhtuFilter=state.topic;show('rhtu');});
   $('rhtu-back').addEventListener('click',()=>show(state.rhtuReturn));
-  $('rhtu-variant-back').addEventListener('click',()=>show('rhtu'));
+  $('rhtu-variant-back').addEventListener('click',()=>show(state.rhtuReturn==='theory'?'theory':'rhtu'));
   $('rhtu-start').addEventListener('click',async()=>{
     if (loadingTask || !state.selectedSection) return;
     const s=state.selectedSection;
