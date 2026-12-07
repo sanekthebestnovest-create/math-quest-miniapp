@@ -18,6 +18,7 @@ TOPICS = {
     'integral': 'Неопределённые интегралы',
     'definite': 'Определённые интегралы',
     'limit': 'Пределы',
+    'partial': 'Частные производные',
 }
 DIFFICULTIES = {'easy': 10, 'medium': 20, 'hard': 30}
 
@@ -37,8 +38,8 @@ class GeneratedTask:
 
 SAFE_FUNCS = {'sin': sp.sin, 'cos': sp.cos, 'tan': sp.tan,
               'exp': sp.exp, 'log': sp.log, 'ln': sp.log,
-              'sqrt': sp.sqrt, 'Abs': sp.Abs, 'abs': sp.Abs}
-SAFE_NAMES = {'x': X, 'C': sp.Symbol('C', real=True), 'pi': sp.pi, 'E': sp.E, 'e': sp.E}
+              'sqrt': sp.sqrt, 'Abs': sp.Abs, 'abs': sp.Abs, 'atan': sp.atan, 'arctan': sp.atan, 'arctg': sp.atan, 'asin': sp.asin, 'arcsin': sp.asin, 'acos': sp.acos, 'arccos': sp.acos, 'cot': sp.cot, 'ctg': sp.cot}
+SAFE_NAMES = {'x': X, 'C': sp.Symbol('C', real=True), 'pi': sp.pi, 'E': sp.E, 'e': sp.E, **{v: sp.Symbol(v, real=True) for v in ('y', 'm', 'p')}}
 
 
 def _normalize_input(raw: str) -> str:
@@ -52,16 +53,16 @@ def _normalize_input(raw: str) -> str:
         raise ValueError('Напиши выражение длиной от 1 до 120 символов.')
 
     # Familiar notation from mobile mathematical keyboards.
-    raw = (raw.strip().replace('−', '-').replace('–', '-').replace('—', '-')
+    raw = (raw.strip().translate(str.maketrans('хурмеХУРМЕ','xypmeXYPME')).replace('−', '-').replace('–', '-').replace('—', '-')
            .replace('×', '*').replace('·', '*').replace('⋅', '*')
            .replace('÷', '/').replace('π', 'pi').replace('²', '^2')
            .replace('³', '^3').replace('¹', '^1').replace('⁰', '^0')
            .replace('ˣ', '^x').replace(',', '.').replace('^', '**'))
     raw = re.sub(r'√\s*\(', 'sqrt(', raw)
-    raw = re.sub(r'√\s*x\b', 'sqrt(x)', raw)
+    raw = re.sub(r'√\s*([xymp])\b', r'sqrt(\1)', raw)
     raw = re.sub(r'√\s*(\d+(?:\.\d+)?)', r'sqrt(\1)', raw)
 
-    token_re = re.compile(r'(?:\d+(?:\.\d+)?|sin|cos|tan|tg|sqrt|exp|log|ln|abs|Abs|pi|[xCeE]|\*\*|[+*/()\-])')
+    token_re = re.compile(r'(?:\d+(?:\.\d+)?|arctan|arctg|arcsin|arccos|atan|asin|acos|sin|cos|tan|tg|cot|ctg|sqrt|exp|log|ln|abs|Abs|pi|[xympCeE]|\*\*|[+*/()\-])')
     toks = []
     i = 0
     while i < len(raw):
@@ -70,15 +71,15 @@ def _normalize_input(raw: str) -> str:
             continue
         m = token_re.match(raw, i)
         if not m:
-            raise ValueError('Не удалось прочитать часть формулы. Используй x, e, sin, cos, ln, sqrt и скобки.')
+            raise ValueError('Не удалось прочитать часть формулы. Используй x, y, m, p, e, sin, cos, ln, sqrt и скобки.')
         tok = m.group()
         toks.append(tok)
         i = m.end()
     if len(toks) > 75:
         raise ValueError('Слишком длинное выражение.')
 
-    names = {'x', 'C', 'e', 'E', 'pi'}
-    funcs = {'sin', 'cos', 'tan', 'tg', 'sqrt', 'exp', 'log', 'ln', 'abs', 'Abs'}
+    names = {'x', 'y', 'm', 'p', 'C', 'e', 'E', 'pi'}
+    funcs = {'sin', 'cos', 'tan', 'tg', 'sqrt', 'exp', 'log', 'ln', 'abs', 'Abs', 'atan', 'arctan', 'arctg', 'asin', 'arcsin', 'acos', 'arccos', 'cot', 'ctg'}
     def ends_value(tok):
         return tok == ')' or tok in names or tok[0].isdigit()
     def begins_value(tok):
@@ -94,6 +95,12 @@ def _normalize_input(raw: str) -> str:
 
 def parse_answer(raw: str) -> sp.Expr:
     """Safe math parser. Accepts 4e^x, 2x, sin(x), √(x), 0,5, etc."""
+    if isinstance(raw, str):
+        infinity = raw.strip().replace('−', '-').replace(' ', '').lower()
+        if infinity in ('∞', '+∞', 'oo', '+oo', 'inf', '+inf', 'бесконечность'):
+            return sp.oo
+        if infinity in ('-∞', '-oo', '-inf', '-бесконечность'):
+            return -sp.oo
     raw = _normalize_input(raw)
     try:
         tree = ast.parse(raw, mode='eval')
@@ -203,6 +210,9 @@ def make_task(topic: str, difficulty: str) -> GeneratedTask:
     from solution_steps import build_steps
     if topic not in TOPICS or difficulty not in DIFFICULTIES:
         raise ValueError('Выбери тему и сложность.')
+    if topic == 'partial':
+        from rhtu_course import make_partial
+        return make_partial(difficulty)
     a, b, c = (random.randint(1, 4) for _ in range(3))
     n = random.randint(2, 4)
 
@@ -308,6 +318,10 @@ def make_task(topic: str, difficulty: str) -> GeneratedTask:
 
 def is_correct(topic: str, expected: sp.Expr, submitted: sp.Expr) -> bool:
     try:
+        if expected in (sp.oo, -sp.oo) or submitted in (sp.oo, -sp.oo):
+            return topic == 'limit' and expected == submitted
+        if topic != 'partial' and submitted.free_symbols - {X, SAFE_NAMES['C']}:
+            return False
         if topic == 'integral':
             # Проверяем производную, поэтому любая постоянная допустима.
             return sp.simplify(sp.diff(submitted - expected, X)) == 0

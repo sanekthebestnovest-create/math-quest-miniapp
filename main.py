@@ -27,6 +27,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from math_engine import DIFFICULTIES, TOPICS, is_correct, make_task, parse_answer
+from rhtu_course import SECTIONS, VARIANTS, make_course_task
 
 logging.basicConfig(level=logging.INFO)
 log = logging.getLogger('math-quest')
@@ -64,7 +65,7 @@ async def lifespan(app: FastAPI):
                     else:
                         log.info('%s: успешно', method)
                 except (httpx.HTTPError, ValueError) as exc:
-                    log.warning('Не удалось выполнить %s: %s', method, exc)
+                    log.warning('Не удалось выполнить %s (%s)', method, type(exc).__name__)
     else:
         log.warning('Telegram webhook не настроен. Для Render проверь BOT_TOKEN и APP_URL/RENDER_EXTERNAL_URL.')
     yield
@@ -175,7 +176,7 @@ ACHIEVEMENTS = [
     {'id':'thirty', 'emoji':'🎓', 'title':'Математик РХТУ', 'description':'Реши 30 задач', 'metric':'solved', 'goal':30},
     {'id':'streak', 'emoji':'🔥', 'title':'Пять подряд', 'description':'Серия из пяти решений', 'metric':'best_streak', 'goal':5},
     {'id':'xp', 'emoji':'⭐', 'title':'300 XP', 'description':'Заработай 300 опыта', 'metric':'xp', 'goal':300},
-    {'id':'topics', 'emoji':'🧭', 'title':'Исследователь', 'description':'Реши задачи по всем четырём темам', 'metric':'topic_count', 'goal':4},
+    {'id':'topics', 'emoji':'🧭', 'title':'Исследователь', 'description':'Реши задачи по четырём разным темам', 'metric':'topic_count', 'goal':4},
     {'id':'daily', 'emoji':'🌟', 'title':'Ежедневный герой', 'description':'Реши три ежедневных задания', 'metric':'daily_solved', 'goal':3},
 ]
 
@@ -281,6 +282,8 @@ class Auth(BaseModel):
 class NewTask(Auth):
     topic: str
     difficulty: str
+    course_section: str | None = Field(default=None, max_length=40)
+    variant: int | None = Field(default=None, ge=1, le=VARIANTS, strict=True)
 
 
 class TaskAction(Auth):
@@ -378,7 +381,18 @@ def new_task(payload: NewTask):
     ensure_player(user_id, nickname)
     if payload.topic not in TOPICS or payload.difficulty not in DIFFICULTIES:
         raise HTTPException(400, 'Неизвестная тема или сложность.')
-    task = make_task(payload.topic, payload.difficulty)
+    course = None
+    if payload.course_section is not None:
+        section = SECTIONS.get(payload.course_section)
+        if section is None or section[0] != payload.topic or payload.variant is None:
+            raise HTTPException(400, 'Выбери корректный раздел и номер варианта РХТУ.')
+        task = make_course_task(payload.course_section, payload.variant - 1)
+        course = {'section': payload.course_section, 'variant': payload.variant,
+                  'total': VARIANTS, 'title': section[1], 'source': section[2]}
+    else:
+        if payload.variant is not None:
+            raise HTTPException(400, 'Номер варианта доступен в режиме РХТУ.')
+        task = make_task(payload.topic, payload.difficulty)
     task_id = secrets.token_urlsafe(18)
     with db() as con:
         # Чистим старые задачи; пользователям показываем только актуальные задачи.
@@ -388,7 +402,7 @@ def new_task(payload: NewTask):
         insert_task(con, user_id, task, task_id)
     return {'task_id': task_id, 'topic': task.topic, 'difficulty': task.difficulty,
             'topic_name': TOPICS[task.topic], 'question_latex': task.question_latex,
-            'graph': task.graph, 'possible_xp': DIFFICULTIES[task.difficulty], 'daily': False}
+            'graph': task.graph, 'possible_xp': DIFFICULTIES[task.difficulty], 'daily': False, 'course': course}
 
 
 def owned_task(con: sqlite3.Connection, task_id: str, user_id: int):
