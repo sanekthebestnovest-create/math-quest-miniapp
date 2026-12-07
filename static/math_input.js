@@ -16,7 +16,7 @@
     ['sin', 'sin()'], ['cos', 'cos()'], ['ln', 'ln()'], ['C', '+C'],
     ['+', '+'], ['−', '-'], ['×', '*'], ['÷', '/'],
     ['m', 'm'], ['p', 'p'], ['y', 'y'], ['∞', '∞'],
-    ['arctan', 'atan()'], ['tg', 'tan()'], ['←', '@left'], ['→', '@right'], ['⌫', '@backspace'], ['Очистить', '@clear']
+    ['arctan', 'atan()'], ['arcsin','asin()'], ['|x|','abs()'], ['tg', 'tan()'], ['←', '@left'], ['→', '@right'], ['⌫', '@backspace'], ['Очистить', '@clear']
   ];
   const funcs = new Set(['sin','cos','tan','tg','sqrt','exp','ln','log','abs','Abs','atan','arctan','arctg','asin','arcsin','acos','arccos','cot','ctg']);
   const names = new Set(['x','y','m','p','e','E','pi','C']);
@@ -189,7 +189,7 @@
   function setTopic(topic) {
     keys.querySelectorAll('button').forEach(b => {
       const k=b.dataset.key;
-      b.classList.toggle('hidden', (['m','p','y'].includes(k) && topic!=='partial') || (k==='∞' && topic!=='limit') || (k==='atan()' && topic!=='integral' && topic!=='derivative'));
+      b.classList.toggle('hidden', (['m','p','y'].includes(k) && topic!=='partial') || (k==='∞' && topic!=='limit') || (['atan()','asin()'].includes(k) && topic!=='integral' && topic!=='derivative'));
     });
   }
   window.MathQuestMathInput={refresh,toLatex,setTopic};
